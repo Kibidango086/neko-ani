@@ -1,86 +1,18 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN" class="dark" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#101014" />
+    <meta name="description" content="Neko-Ani — 结合 Bangumi 的简洁在线看番网站" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://api.bgm.tv" />
+    <link rel="preconnect" href="https://lain.bgm.tv" />
     <title>Neko-Ani</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-      tailwind.config = {
-        theme: {
-          extend: {
-            colors: {
-              // Material You 3 colors
-              background: '#141218',
-              surface: '#141218',
-              'surface-container': '#211F26',
-              'surface-container-high': '#2B2930',
-              'surface-variant': '#49454F',
-              primary: '#D0BCFF',
-              'on-primary': '#381E72',
-              'primary-container': '#4F378B',
-              'on-primary-container': '#EADDFF',
-              secondary: '#CCC2DC',
-              'on-secondary': '#332D41',
-              'secondary-container': '#4A4458',
-              'on-secondary-container': '#E8DEF8',
-              outline: '#938F99',
-              'on-surface': '#E6E1E5',
-              'on-surface-variant': '#CAC4D0',
-              // Material You semantic colors
-              error: '#BA1A1A',
-              'error-container': '#410002',
-              'on-error': '#FFB4AB',
-              'tertiary': '#FFB74D',
-              'tertiary-container': '#412E00',
-              'on-tertiary': '#FFFFFF',
-            },
-            fontFamily: {
-              sans: ['Roboto', 'Inter', 'system-ui', 'sans-serif'],
-            }
-          }
-        }
-      }
-    </script>
-    <style>
-      @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap');
-      
-      body {
-        background-color: #141218;
-        color: #E6E1E5;
-      }
-      /* Custom Scrollbar */
-      ::-webkit-scrollbar {
-        width: 8px;
-        height: 8px;
-      }
-      ::-webkit-scrollbar-track {
-        background: #141218;
-      }
-      ::-webkit-scrollbar-thumb {
-        background: #49454F;
-        border-radius: 4px;
-      }
-      ::-webkit-scrollbar-thumb:hover {
-        background: #79747E;
-      }
-    </style>
-  <script type="importmap">
-{
-  "imports": {
-    "react": "https://aistudiocdn.com/react@^19.2.0",
-    "react/": "https://aistudiocdn.com/react@^19.2.0/",
-    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
-    "lucide-react": "https://aistudiocdn.com/lucide-react@^0.555.0",
-    "react-router-dom": "https://aistudiocdn.com/react-router-dom@^6.28.0",
-    "hls.js": "https://aistudiocdn.com/hls.js@^1.6.15"
-  }
-}
-</script>
-
-</head>
+  </head>
   <body>
     <div id="root"></div>
-  <script type="module" src="/index.tsx"></script>
-</body>
+    <noscript>Neko-Ani 需要启用 JavaScript 才能运行。</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>
