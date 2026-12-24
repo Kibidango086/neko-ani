@@ -1,0 +1,15 @@
+{
+  "name": "Neko-Ani",
+  "short_name": "Neko-Ani",
+  "description": "结合 Bangumi 的简洁在线看番网站：新番日历、追番进度、多片源聚合与 BT 实验。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#141218",
+  "theme_color": "#141218",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

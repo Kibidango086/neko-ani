@@ -40,12 +40,7 @@ import { Button } from '@/components/ui/button';
 import { Expandable, ExpandableContent } from '@/components/ui/expandable';
 import { Spinner } from '@/components/ui/spinner';
 import { Dock, DockCard, DockCardInner } from '@/components/ui/dock';
-import {
-  DynamicContainer,
-  DynamicIsland,
-  DynamicIslandProvider,
-  useDynamicIslandSize,
-} from '@/components/ui/dynamic-island';
+import { PlayerIsland } from '@/components/ui/player-island';
 import { WatchStatus } from '@/features/watch/WatchStatus';
 import { useWatchStatus } from '@/features/watch/useWatchStatus';
 import { VideoPlayer } from '@/mechanisms/player/VideoPlayer';
@@ -84,53 +79,6 @@ function hostOf(url: string): string {
     return url;
   }
 }
-
-const NowPlayingIsland: React.FC<{
-  title: string;
-  sourceName: string;
-  nextEpisode: VideoEpisode | null;
-  onNext: () => void;
-}> = ({ title, sourceName, nextEpisode, onNext }) => {
-  const { state, setSize } = useDynamicIslandSize();
-  const expanded = state.size !== 'compact';
-
-  return (
-    <div
-      role="status"
-      onMouseEnter={() => setSize('compactLong')}
-      onMouseLeave={() => setSize('compact')}
-      onClick={() => setSize(expanded ? 'compact' : 'compactLong')}
-    >
-      <DynamicIsland id="watch-island">
-        <DynamicContainer className="flex size-full items-center justify-between gap-2 px-3 text-white">
-          <span className="flex min-w-0 items-center gap-2">
-            <Play className="size-3.5 shrink-0 fill-current text-primary" aria-hidden />
-            <span className="truncate text-xs font-medium">{expanded ? title : '正在播放'}</span>
-          </span>
-          {expanded && (
-            <span className="flex shrink-0 items-center gap-2">
-              <span className="hidden max-w-24 truncate text-xs text-white/70 sm:inline">
-                {sourceName}
-              </span>
-              {nextEpisode && (
-                <button
-                  type="button"
-                  className="rounded-md bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onNext();
-                  }}
-                >
-                  下一集
-                </button>
-              )}
-            </span>
-          )}
-        </DynamicContainer>
-      </DynamicIsland>
-    </div>
-  );
-};
 
 export const DetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -456,6 +404,10 @@ export const DetailsPage: React.FC = () => {
   const summary = subjectSummary(subject);
   const date = formatDate(subjectDate(subject));
   const tags = subject.tags?.slice(0, 8) ?? [];
+  const btEpisode = currentEpisode ? Number.parseInt(currentEpisode.sort ?? '', 10) : Number.NaN;
+  const btUrl = `/bt?q=${encodeURIComponent(title)}${
+    Number.isFinite(btEpisode) && btEpisode > 0 ? `&ep=${btEpisode}` : ''
+  }`;
   const metaParts = [
     date,
     totalEpisodes > 0 ? `共 ${totalEpisodes} 集` : null,
@@ -499,16 +451,16 @@ export const DetailsPage: React.FC = () => {
                     <VideoPlayer src={videoUrl} headers={playbackHeaders} />
                     <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center">
                       <div className="pointer-events-auto">
-                        <DynamicIslandProvider initialSize="compact">
-                          <NowPlayingIsland
-                            title={currentEpisode.title}
-                            sourceName={selectedResult.sourceName}
-                            nextEpisode={nextEpisode}
-                            onNext={() => {
-                              if (nextEpisode) void handlePlayEpisode(nextEpisode);
-                            }}
-                          />
-                        </DynamicIslandProvider>
+                        <PlayerIsland
+                          id="watch-island"
+                          compactLabel="正在播放"
+                          title={currentEpisode.title}
+                          meta={selectedResult.sourceName}
+                          actionLabel={nextEpisode ? '下一集' : undefined}
+                          onAction={
+                            nextEpisode ? () => void handlePlayEpisode(nextEpisode) : undefined
+                          }
+                        />
                       </div>
                     </div>
                   </>
@@ -607,7 +559,7 @@ export const DetailsPage: React.FC = () => {
             <Button
               size="sm"
               variant="outline"
-              onClick={() => navigate(`/bt?q=${encodeURIComponent(title)}`)}
+              onClick={() => navigate(btUrl)}
             >
               <FlaskConical aria-hidden />
               BT 源（实验）
@@ -884,7 +836,7 @@ export const DetailsPage: React.FC = () => {
             <DockCard
               id="bt"
               label="BT 源"
-              onClick={() => navigate(`/bt?q=${encodeURIComponent(title)}`)}
+              onClick={() => navigate(btUrl)}
             >
               <DockCardInner id="bt">
                 <FlaskConical className="size-6" aria-hidden />

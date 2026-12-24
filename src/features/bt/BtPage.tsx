@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -12,16 +12,25 @@ import {
 import { searchBt, type BtSearchItem, type BtSourceFilter } from '@/data/bt/service';
 import {
   startBtStream,
+  type BtFileInfo,
   type BtStreamHandle,
   type BtStreamStats,
 } from '@/mechanisms/bt/webtorrent';
 import { EmptyState, ErrorState } from '@/components/States';
 import { Button } from '@/components/ui/button';
 import { CopyButton } from '@/components/ui/copy-button';
-import { DynamicContainer, DynamicIsland, DynamicIslandProvider, useDynamicIslandSize } from '@/components/ui/dynamic-island';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { PlayerIsland } from '@/components/ui/player-island';
 import { Progress } from '@/components/ui/progress';
 import { RollingNumber } from '@/components/ui/rolling-number';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { TextAnimate } from '@/components/ui/text-animate';
@@ -60,44 +69,19 @@ function formatDate(value: string | undefined): string {
   return `${date.getMonth() + 1}/${date.getDate()} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
-const BtIsland: React.FC<{ title: string; status: string; stats: BtStreamStats | null }> = ({
-  title,
-  status,
-  stats,
-}) => {
-  const { state, setSize } = useDynamicIslandSize();
-  const expanded = state.size !== 'compact';
-
-  return (
-    <div
-      role="status"
-      onMouseEnter={() => setSize('compactLong')}
-      onMouseLeave={() => setSize('compact')}
-      onClick={() => setSize(expanded ? 'compact' : 'compactLong')}
-    >
-      <DynamicIsland id="bt-island">
-        <DynamicContainer className="flex size-full items-center justify-between gap-3 px-3 text-left text-white">
-          <span className="flex min-w-0 items-center gap-2">
-            <FlaskConical className="size-4 shrink-0 text-primary" aria-hidden />
-            <span className="truncate text-xs font-medium">{expanded ? title : 'BT 边下边看'}</span>
-          </span>
-          {expanded && (
-            <span className="shrink-0 text-xs text-white/75">
-              {stats ? `${stats.peers} 节点 · ${formatSpeed(stats.downloadSpeed)}` : status}
-            </span>
-          )}
-        </DynamicContainer>
-      </DynamicIsland>
-    </div>
-  );
-};
+function parseEpisodeInput(value: string): number | undefined {
+  const parsed = Number.parseInt(value.trim(), 10);
+  return Number.isInteger(parsed) && parsed > 0 && parsed <= 9999 ? parsed : undefined;
+}
 
 export const BtPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialQuery = searchParams.get('q')?.trim() ?? '';
+  const initialEpisode = parseEpisodeInput(searchParams.get('ep') ?? '');
   const initialSource = (searchParams.get('source') as BtSourceFilter) || 'all';
 
   const [input, setInput] = useState(initialQuery);
+  const [episodeInput, setEpisodeInput] = useState(initialEpisode ? String(initialEpisode) : '');
   const [source, setSource] = useState<BtSourceFilter>(
     SOURCE_FILTERS.some((item) => item.value === initialSource) ? initialSource : 'all',
   );
@@ -106,6 +90,8 @@ export const BtPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchedEpisode, setSearchedEpisode] = useState<number | undefined>(initialEpisode);
+  const [episodeMatched, setEpisodeMatched] = useState<boolean | null>(null);
 
   const [activeItem, setActiveItem] = useState<BtSearchItem | null>(null);
   const [streamStatus, setStreamStatus] = useState('');
@@ -113,13 +99,15 @@ export const BtPage: React.FC = () => {
   const [stats, setStats] = useState<BtStreamStats | null>(null);
   const [streaming, setStreaming] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
+  const [videoFiles, setVideoFiles] = useState<BtFileInfo[]>([]);
+  const [currentFileIndex, setCurrentFileIndex] = useState<number | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
   const handleRef = useRef<BtStreamHandle | null>(null);
   const searchAbortRef = useRef<AbortController | null>(null);
 
   const runSearch = useCallback(
-    async (keyword: string, filter: BtSourceFilter) => {
+    async (keyword: string, filter: BtSourceFilter, episode?: number) => {
       const q = keyword.trim();
       if (!q) return;
       searchAbortRef.current?.abort();
@@ -130,11 +118,14 @@ export const BtPage: React.FC = () => {
       setSearchError(null);
       setItems([]);
       setErrors([]);
+      setEpisodeMatched(null);
+      setSearchedEpisode(episode);
       try {
-        const result = await searchBt(q, filter, controller.signal);
+        const result = await searchBt(q, filter, { episode, signal: controller.signal });
         if (controller.signal.aborted) return;
         setItems(result.items);
         setErrors(result.errors);
+        setEpisodeMatched(result.episodeMatched);
       } catch (error) {
         if (controller.signal.aborted) return;
         setSearchError(error instanceof Error ? error.message : 'BT 搜索失败');
@@ -146,7 +137,7 @@ export const BtPage: React.FC = () => {
   );
 
   useEffect(() => {
-    if (initialQuery) void runSearch(initialQuery, initialSource);
+    if (initialQuery) void runSearch(initialQuery, initialSource, initialEpisode);
     return () => searchAbortRef.current?.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -164,26 +155,39 @@ export const BtPage: React.FC = () => {
     setStats(null);
     setFileName(null);
     setStreaming(false);
+    setVideoFiles([]);
+    setCurrentFileIndex(null);
 
-    startBtStream(activeItem.magnet, video, {
-      onStatus: (status) => {
-        if (!cancelled) setStreamStatus(status);
+    startBtStream(
+      activeItem.magnet,
+      video,
+      {
+        onStatus: (status) => {
+          if (!cancelled) setStreamStatus(status);
+        },
+        onFile: (name) => {
+          if (!cancelled) setFileName(name);
+        },
+        onFiles: (files) => {
+          if (!cancelled) setVideoFiles(files);
+        },
+        onCurrentFile: (index) => {
+          if (!cancelled) setCurrentFileIndex(index);
+        },
+        onStats: (next) => {
+          if (cancelled) return;
+          setStats(next);
+          setStreaming(true);
+        },
+        onError: (message) => {
+          if (!cancelled) setStreamError(message);
+        },
+        onDone: () => {
+          if (!cancelled) setStreaming(false);
+        },
       },
-      onFile: (name) => {
-        if (!cancelled) setFileName(name);
-      },
-      onStats: (next) => {
-        if (cancelled) return;
-        setStats(next);
-        setStreaming(true);
-      },
-      onError: (message) => {
-        if (!cancelled) setStreamError(message);
-      },
-      onDone: () => {
-        if (!cancelled) setStreaming(false);
-      },
-    })
+      { preferredEpisode: searchedEpisode },
+    )
       .then((streamHandle) => {
         if (cancelled) {
           streamHandle.destroy();
@@ -203,7 +207,7 @@ export const BtPage: React.FC = () => {
       handle?.destroy();
       if (handleRef.current === handle) handleRef.current = null;
     };
-  }, [activeItem, retryNonce]);
+  }, [activeItem, retryNonce, searchedEpisode]);
 
   useEffect(() => {
     return () => {
@@ -216,8 +220,13 @@ export const BtPage: React.FC = () => {
     event.preventDefault();
     const keyword = input.trim();
     if (!keyword) return;
-    setSearchParams({ q: keyword, ...(source !== 'all' ? { source } : {}) });
-    void runSearch(keyword, source);
+    const episode = parseEpisodeInput(episodeInput);
+    setSearchParams({
+      q: keyword,
+      ...(source !== 'all' ? { source } : {}),
+      ...(episode ? { ep: String(episode) } : {}),
+    });
+    void runSearch(keyword, source, episode);
   };
 
   const playItem = (item: BtSearchItem) => {
@@ -236,7 +245,18 @@ export const BtPage: React.FC = () => {
     setStats(null);
     setStreaming(false);
     setStreamError(null);
+    setVideoFiles([]);
+    setCurrentFileIndex(null);
   };
+
+  const fileOptions = useMemo(
+    () =>
+      videoFiles.map((file) => ({
+        ...file,
+        label: `${file.episode ? `第 ${file.episode} 集 · ` : ''}${file.name}`,
+      })),
+    [videoFiles],
+  );
 
   return (
     <div className="mx-auto max-w-[1200px] space-y-5">
@@ -261,8 +281,8 @@ export const BtPage: React.FC = () => {
       </header>
 
       <form onSubmit={submit} className="space-y-2">
-        <div className="flex items-center gap-2">
-          <div className="relative min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-40 flex-1">
             <SearchIcon
               className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden
@@ -275,6 +295,14 @@ export const BtPage: React.FC = () => {
               className="h-10 rounded-full pl-11 pr-4"
             />
           </div>
+          <Input
+            value={episodeInput}
+            onChange={(event) => setEpisodeInput(event.target.value.replace(/[^\d]/g, '').slice(0, 4))}
+            placeholder="集数"
+            inputMode="numeric"
+            aria-label="集数（可选）"
+            className="h-10 w-20 rounded-full px-3 text-center"
+          />
           <Button type="submit" disabled={loading} className="h-10 rounded-full px-5">
             {loading ? <Spinner className="size-4" /> : <SearchIcon aria-hidden />}
             搜索
@@ -302,7 +330,7 @@ export const BtPage: React.FC = () => {
               size="sm"
               variant="ghost"
               className="ml-auto shrink-0"
-              onClick={() => void runSearch(input || initialQuery, source)}
+              onClick={() => void runSearch(input || initialQuery, source, parseEpisodeInput(episodeInput))}
             >
               <RefreshCw aria-hidden />
               刷新
@@ -327,9 +355,16 @@ export const BtPage: React.FC = () => {
 
               <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center">
                 <div className="pointer-events-auto">
-                  <DynamicIslandProvider initialSize="compact">
-                    <BtIsland title={activeItem.title} status={streamStatus} stats={stats} />
-                  </DynamicIslandProvider>
+                  <PlayerIsland
+                    id="bt-island"
+                    compactLabel="BT 边下边看"
+                    title={activeItem.title}
+                    meta={
+                      stats
+                        ? `${stats.peers} 节点 · ${formatSpeed(stats.downloadSpeed)}`
+                        : streamStatus
+                    }
+                  />
                 </div>
               </div>
 
@@ -364,6 +399,7 @@ export const BtPage: React.FC = () => {
                   <p className="line-clamp-2 text-sm font-medium">{fileName || activeItem.title}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {sourceLabel(activeItem.source)} · {formatBytes(activeItem.sizeBytes)}
+                    {searchedEpisode ? ` · 第 ${searchedEpisode} 集` : ''}
                     {streamStatus ? ` · ${streamStatus}` : ''}
                   </p>
                 </div>
@@ -376,13 +412,43 @@ export const BtPage: React.FC = () => {
                 </div>
               </div>
 
+              {fileOptions.length > 1 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Label className="text-xs text-muted-foreground">选择文件</Label>
+                  <Select
+                    value={currentFileIndex != null ? String(currentFileIndex) : undefined}
+                    onValueChange={(value) => {
+                      const index = Number(value);
+                      if (!Number.isInteger(index)) return;
+                      handleRef.current?.setFile(index);
+                    }}
+                  >
+                    <SelectTrigger className="h-8 w-full max-w-md text-xs" aria-label="选择要播放的文件">
+                      <SelectValue placeholder="选择集数文件" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {fileOptions.map((file) => (
+                        <SelectItem key={file.index} value={String(file.index)}>
+                          {file.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
               <Progress
                 value={Math.round((stats?.progress ?? 0) * 100)}
                 aria-label="BT 下载进度"
               />
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                 <span>
-                  进度 <RollingNumber value={Math.round((stats?.progress ?? 0) * 100)} format={(n) => `${n}%`} className="text-foreground" />
+                  进度{' '}
+                  <RollingNumber
+                    value={Math.round((stats?.progress ?? 0) * 100)}
+                    format={(n) => `${n}%`}
+                    className="text-foreground"
+                  />
                 </span>
                 <span>
                   节点 <RollingNumber value={stats?.peers ?? 0} className="text-foreground" />
@@ -402,7 +468,7 @@ export const BtPage: React.FC = () => {
       {searchError && (
         <ErrorState
           message={searchError}
-          onRetry={() => void runSearch(input || initialQuery, source)}
+          onRetry={() => void runSearch(input || initialQuery, source, parseEpisodeInput(episodeInput))}
         />
       )}
 
@@ -410,6 +476,13 @@ export const BtPage: React.FC = () => {
         <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
           {errors.join('；')}
+        </p>
+      )}
+
+      {searchedEpisode && episodeMatched === false && !loading && (
+        <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
+          标题中没有匹配第 {searchedEpisode} 集的结果，已显示全部种子；可在播放器中手动选择文件。
         </p>
       )}
 
@@ -427,7 +500,7 @@ export const BtPage: React.FC = () => {
       {!loading && searched && items.length === 0 && !searchError && (
         <EmptyState
           title="没有找到 BT 资源"
-          description="换个关键词，或切换到蜜柑计划 / 动漫花园单独搜索。"
+          description="换个关键词或集数，或切换到蜜柑计划 / 动漫花园单独搜索。"
           icon={<FlaskConical className="size-6" />}
         />
       )}
@@ -435,7 +508,7 @@ export const BtPage: React.FC = () => {
       {!searched && (
         <EmptyState
           title="搜索 BT 资源"
-          description="输入关键词后从蜜柑计划与动漫花园获取最新种子，点击“边下边看”尝试浏览器内流式播放。"
+          description="输入关键词（可选集数）后从蜜柑计划与动漫花园获取最新种子，点击“边下边看”尝试浏览器内流式播放。"
           icon={<FlaskConical className="size-6" />}
         />
       )}

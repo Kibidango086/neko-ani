@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { convertKazumiRule, mergeSources } from '../src/data/sources/sync';
+import { applySyncChoices, partitionIncoming } from '../src/shared/source-sync';
 import type { KazumiRule, MediaSource } from '../src/shared/types';
 
 const rule: KazumiRule = {
@@ -70,5 +71,55 @@ describe('mergeSources', () => {
       '新源B',
     ]);
     expect(result.merged[1].arguments.tier).toBe(2);
+  });
+});
+
+describe('同步冲突处理', () => {
+  it('partitionIncoming 区分新增与同名冲突并去重', () => {
+    const existing = [source('已有源', 1), source('同名源', 2)];
+    const incoming = [
+      { ...source('同名源', 99), id: 'remote' },
+      source('新源B', 30),
+      source('新源A', 5),
+      source('新源A', 40),
+    ];
+    const part = partitionIncoming(existing, incoming);
+    expect(part.conflicts.map((c) => c.name)).toEqual(['同名源']);
+    expect(part.additions.map((s) => s.arguments.name)).toEqual(['新源A', '新源B']);
+    expect(part.duplicates).toBe(1);
+  });
+
+  it('applySyncChoices 按逐个选择保留或覆盖', () => {
+    const existing = [source('A', 1), source('B', 2)];
+    const incoming = [source('A', 10), source('B', 20)];
+    const part = partitionIncoming(existing, incoming);
+    const result = applySyncChoices(existing, part.additions, part.conflicts, {
+      A: 'overwrite',
+      B: 'keep',
+    });
+    expect(result.overwritten).toBe(1);
+    expect(result.kept).toBe(1);
+    expect(result.merged.find((s) => s.arguments.name === 'A')?.arguments.tier).toBe(10);
+    expect(result.merged.find((s) => s.arguments.name === 'B')?.arguments.tier).toBe(2);
+  });
+
+  it('全部覆盖与全部保留', () => {
+    const existing = [source('A', 1), source('B', 2)];
+    const incoming = [source('A', 10), source('B', 20), source('C', 3)];
+    const part = partitionIncoming(existing, incoming);
+    const keepAll = applySyncChoices(existing, part.additions, part.conflicts, {
+      A: 'keep',
+      B: 'keep',
+    });
+    expect(keepAll.merged.map((s) => s.arguments.name)).toEqual(['A', 'B', 'C']);
+    expect(keepAll.merged[0].arguments.tier).toBe(1);
+
+    const overwriteAll = applySyncChoices(existing, part.additions, part.conflicts, {
+      A: 'overwrite',
+      B: 'overwrite',
+    });
+    expect(overwriteAll.merged.map((s) => s.arguments.tier)).toEqual([10, 20, 3]);
+    expect(overwriteAll.overwritten).toBe(2);
+    expect(overwriteAll.added).toBe(1);
   });
 });

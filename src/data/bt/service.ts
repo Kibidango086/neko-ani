@@ -17,6 +17,8 @@ export interface BtSearchItem {
 
 export interface BtSearchResult {
   keyword: string;
+  episode: number | null;
+  episodeMatched: boolean | null;
   items: BtSearchItem[];
   errors: string[];
 }
@@ -24,11 +26,13 @@ export interface BtSearchResult {
 export async function searchBt(
   keyword: string,
   source: BtSourceFilter = 'all',
-  signal?: AbortSignal,
+  options: { episode?: number; signal?: AbortSignal } = {},
 ): Promise<BtSearchResult> {
   const query = new URLSearchParams({ keyword: keyword.trim(), source });
+  if (options.episode != null) query.set('episode', String(options.episode));
   const controller = new AbortController();
   const onAbort = () => controller.abort();
+  const signal = options.signal;
   signal?.addEventListener('abort', onAbort, { once: true });
   const timer = setTimeout(() => controller.abort(), 30_000);
 
@@ -49,6 +53,9 @@ export async function searchBt(
     }
     return {
       keyword: data.keyword ?? keyword,
+      episode: typeof data.episode === 'number' ? data.episode : null,
+      episodeMatched:
+        typeof data.episodeMatched === 'boolean' ? data.episodeMatched : null,
       items: Array.isArray(data.items) ? data.items : [],
       errors: Array.isArray(data.errors) ? data.errors : [],
     };

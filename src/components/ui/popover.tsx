@@ -93,11 +93,9 @@ export function PopoverTrigger({
 export function PopoverContent({
   children,
   className,
-  align = 'end',
 }: {
   children: React.ReactNode;
   className?: string;
-  align?: 'start' | 'end' | 'center';
 }) {
   const { isOpen, closePopover, uniqueId } = usePopover();
   const ref = useRef<HTMLDivElement>(null);
@@ -126,8 +124,7 @@ export function PopoverContent({
           role="dialog"
           layoutId={`popover-${uniqueId}`}
           className={cn(
-            'absolute top-0 z-50 w-[360px] max-w-[calc(100vw-2rem)] rounded-xl border border-outline-variant bg-surface-container-high p-4 text-popover-foreground shadow-lg',
-            align === 'end' ? 'right-0' : align === 'center' ? 'left-1/2 -translate-x-1/2' : 'left-0',
+            'fixed bottom-4 right-4 z-50 max-h-[calc(100dvh-2rem)] w-[min(420px,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-outline-variant bg-surface-container-high p-4 text-popover-foreground shadow-lg',
             className,
           )}
         >

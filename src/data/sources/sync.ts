@@ -4,17 +4,31 @@ import {
   ANIMEKO_SYNC_URL,
   KAZUMI_INDEX_URL,
   KAZUMI_RULE_BASE_URL,
+  applySyncChoices,
   convertKazumiRule,
   mergeSources,
+  partitionIncoming,
+  type AppliedSync,
+  type SyncChoice,
+  type SyncConflict,
 } from '@/shared/source-sync.js';
 import type { MediaSource } from '@/shared/types';
 
-export { ANIMEKO_SYNC_URL, KAZUMI_INDEX_URL, KAZUMI_RULE_BASE_URL, convertKazumiRule, mergeSources };
+export {
+  ANIMEKO_SYNC_URL,
+  KAZUMI_INDEX_URL,
+  KAZUMI_RULE_BASE_URL,
+  applySyncChoices,
+  convertKazumiRule,
+  mergeSources,
+  partitionIncoming,
+  type AppliedSync,
+  type SyncChoice,
+  type SyncConflict,
+};
 
-export interface SyncResult {
-  merged: MediaSource[];
-  added: MediaSource[];
-  kept: number;
+export interface RemoteSourcesResult {
+  incoming: MediaSource[];
   animekoCount: number;
   kazumiCount: number;
   kazumiSkipped: number;
@@ -36,10 +50,9 @@ interface SyncApiResponse {
   error?: string;
 }
 
-export async function syncAllSources(
-  existing: MediaSource[],
+export async function fetchRemoteSources(
   options: { animekoUrl?: string } = {},
-): Promise<SyncResult> {
+): Promise<RemoteSourcesResult> {
   const query = new URLSearchParams();
   if (options.animekoUrl?.trim()) query.set('animekoUrl', options.animekoUrl.trim());
   const url = `${API_BASE_URL}/sources/sync${query.toString() ? `?${query.toString()}` : ''}`;
@@ -63,22 +76,15 @@ export async function syncAllSources(
 
   const animekoSources = Array.isArray(data.animeko?.sources) ? data.animeko.sources : [];
   const kazumiSources = Array.isArray(data.kazumi?.sources) ? data.kazumi.sources : [];
-  const errors = [
-    ...(Array.isArray(data.animeko?.errors) ? data.animeko.errors : []),
-    ...(Array.isArray(data.kazumi?.errors) ? data.kazumi.errors : []),
-  ];
-  const warnings = Array.isArray(data.animeko?.warnings) ? data.animeko.warnings : [];
-
-  const merge = mergeSources(existing, [...animekoSources, ...kazumiSources]);
-
   return {
-    merged: merge.merged,
-    added: merge.added,
-    kept: merge.kept,
+    incoming: [...animekoSources, ...kazumiSources],
     animekoCount: animekoSources.length,
     kazumiCount: kazumiSources.length,
     kazumiSkipped: typeof data.kazumi?.skipped === 'number' ? data.kazumi.skipped : 0,
-    errors,
-    warnings,
+    errors: [
+      ...(Array.isArray(data.animeko?.errors) ? data.animeko.errors : []),
+      ...(Array.isArray(data.kazumi?.errors) ? data.kazumi.errors : []),
+    ],
+    warnings: Array.isArray(data.animeko?.warnings) ? data.animeko.warnings : [],
   };
 }

@@ -1,3 +1,5 @@
+import { matchesEpisode } from '../../src/shared/bt.js';
+
 export type BtSourceId = 'mikan' | 'dmhy';
 
 export interface BtSearchItem {
@@ -235,4 +237,14 @@ export async function searchBtFeeds(
   }
   merged.sort((a, b) => (Date.parse(b.pubDate ?? '') || 0) - (Date.parse(a.pubDate ?? '') || 0));
   return { items: merged.slice(0, 60), errors };
+}
+
+/** 按集数过滤 BT 结果；没有匹配时返回原列表并标记 matched=false。 */
+export function filterItemsByEpisode(
+  items: BtSearchItem[],
+  episode: number,
+): { items: BtSearchItem[]; matched: boolean } {
+  const matched = items.filter((item) => matchesEpisode(item.title, episode));
+  if (matched.length === 0) return { items, matched: false };
+  return { items: matched, matched: true };
 }

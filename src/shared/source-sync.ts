@@ -35,6 +35,89 @@ export function mergeSources(existing: MediaSource[], incoming: MediaSource[]): 
   return { merged: [...existing, ...added], added, kept };
 }
 
+export interface SyncConflict {
+  name: string;
+  existing: MediaSource;
+  incoming: MediaSource;
+}
+
+export interface SyncPartition {
+  additions: MediaSource[];
+  conflicts: SyncConflict[];
+  duplicates: number;
+}
+
+/** 把远端片源分为新增与同名冲突（不直接覆盖任何现有配置）。 */
+export function partitionIncoming(existing: MediaSource[], incoming: MediaSource[]): SyncPartition {
+  const existingByName = new Map(existing.map((s) => [s.arguments.name, s]));
+  const additions: MediaSource[] = [];
+  const conflicts: SyncConflict[] = [];
+  const seen = new Set<string>();
+  let duplicates = 0;
+
+  for (const source of incoming) {
+    const name = source.arguments.name;
+    if (seen.has(name)) {
+      duplicates++;
+      continue;
+    }
+    seen.add(name);
+    const current = existingByName.get(name);
+    if (current) {
+      conflicts.push({ name, existing: current, incoming: source });
+    } else {
+      additions.push(source);
+    }
+  }
+
+  additions.sort((a, b) => (a.arguments.tier ?? 100) - (b.arguments.tier ?? 100));
+  conflicts.sort((a, b) => a.name.localeCompare(b.name));
+  return { additions, conflicts, duplicates };
+}
+
+export type SyncChoice = 'keep' | 'overwrite';
+
+export interface AppliedSync {
+  merged: MediaSource[];
+  added: number;
+  kept: number;
+  overwritten: number;
+}
+
+/** 按用户对每个同名冲突的选择合并：保留现有或替换为远端。 */
+export function applySyncChoices(
+  existing: MediaSource[],
+  additions: MediaSource[],
+  conflicts: SyncConflict[],
+  choices: Record<string, SyncChoice>,
+): AppliedSync {
+  const incomingByName = new Map(conflicts.map((c) => [c.name, c.incoming]));
+  let kept = 0;
+  let overwritten = 0;
+
+  const merged = existing.map((source) => {
+    const incomingSource = incomingByName.get(source.arguments.name);
+    if (!incomingSource) return source;
+    if (choices[source.arguments.name] === 'overwrite') {
+      overwritten++;
+      return incomingSource;
+    }
+    kept++;
+    return source;
+  });
+
+  const sortedAdditions = [...additions].sort(
+    (a, b) => (a.arguments.tier ?? 100) - (b.arguments.tier ?? 100),
+  );
+
+  return {
+    merged: [...merged, ...sortedAdditions],
+    added: sortedAdditions.length,
+    kept,
+    overwritten,
+  };
+}
+
 export function convertKazumiRule(rule: KazumiRule): MediaSource | null {
   const name = rule.name?.trim();
   if (!name) return null;

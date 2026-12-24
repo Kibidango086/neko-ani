@@ -17,9 +17,10 @@
 - **视频提取**：直连页面优先（含 macCMS `player_xxxx` 的 `encrypt=1/2` 本地解码），支持 `matchNestedUrl` 嵌套播放页、iframe / `<video>` / `<source>`、自定义 `matchVideoUrl`（含 `^...$` 锚定与命名分组 `v`）；失败时交给 Browserless 渲染、网络请求捕获与自动点击播放。
 - **在线播放**：HLS（hls.js，按需加载）与 MP4 原生播放；HLS 通过油猴桥接拉取 m3u8 / 分片，并按片源配置附带 Referer / User-Agent / Cookie；原生视频跨域失败时自动回退到油猴拉取 Blob 播放。
 - **片源诊断**：设置页可输入关键词，一键测试所有已配置片源的搜索结果与剧集解析，快速定位失效片源。
-- **片源同步**：设置页“从 Animeko / Kazumi 同步”按钮先请求用户授权，再从 Animeko 订阅（`sub.creamycake.org/v1/css1.json`）与 KazumiRules 拉取最新规则并并入当前配置；**同名片源保留现有配置**，不覆盖。支持自定义 Animeko 订阅地址。
-- **BT 实验（边下边看）**：新增 `/bt` 页面，从**蜜柑计划**与**动漫花园** RSS 搜索 BT 资源，在浏览器中通过 WebTorrent + Service Worker 尝试边下边看；使用 Cult UI DynamicIsland 展示流媒体状态，支持复制 magnet、打开资源页、查看节点/速度/进度。
-- **响应式动效**：页面切换、Tab 方向滑动、星期/线路/筛选切换、卡片悬停揭示、进度数字滚动、可展开面板、DynamicIsland 状态胶囊、Dock 快捷操作均由 Motion 驱动，并遵循系统 `prefers-reduced-motion` 设置；桌面侧栏 + 移动抽屉/底栏自适应切换。
+- **片源同步**：设置页“从 Animeko / Kazumi 同步”按钮先请求用户授权，再从 Animeko 订阅（`sub.creamycake.org/v1/css1.json`）与 KazumiRules 拉取最新规则；遇到同名片源时像文件管理器一样逐个询问“保留现有 / 使用远端”，也支持“全部保留 / 全部覆盖”，最后应用合并。支持自定义 Animeko 订阅地址。
+- **BT 实验（边下边看）**：新增 `/bt` 页面，从**蜜柑计划**与**动漫花园** RSS 搜索 BT 资源，可指定集数过滤结果；在浏览器中通过 WebTorrent + Service Worker 尝试边下边看，种子内含多集文件时可手动选择文件并优先匹配指定集数；使用 Cult UI DynamicIsland 展示流媒体状态（可收起/展开），支持复制 magnet、打开资源页、查看节点/速度/进度。
+- **响应式动效**：页面切换、Tab 方向滑动、星期/线路/筛选切换、卡片悬停揭示、进度数字滚动、可展开面板、DynamicIsland 状态胶囊（不用时可收起、空闲自动收起）、Dock 快捷操作均由 Motion 驱动，并遵循系统 `prefers-reduced-motion` 设置；桌面侧栏 + 移动抽屉/底栏自适应切换。
+- **站点图标与分享卡片**：重绘 Material You 风格猫耳播放图标（SVG / ICO / Apple Touch / PWA 192·512），并提供 Open Graph + Twitter Card 元信息与 1200×630 分享图 `/og-image.png`。
 - **YouTube 风格布局**：顶部应用栏（居中搜索）、桌面左侧导航栏、移动端抽屉与底部导航；首页 16:9 视频卡片网格与筛选 chips；搜索页列表式结果；播放页左侧播放器/标题/操作/简介，右侧片源与剧集面板。
 - **自动同步进度**（可选）：打开剧集时自动把 Bangumi 进度更新到对应集数。
 - **设置**：Bangumi Token、Browserless Keys（多 Key 轮换）、片源 JSON 编辑/校验/导入导出、缓存管理。
@@ -184,7 +185,8 @@ Token 仅保存在浏览器 localStorage，用于读取收藏和更新观看进�
 设置页点击 **从 Animeko / Kazumi 同步**，在弹出面板中阅读说明并勾选授权后，点击 **授权并同步**：
 
 - 服务端代理 `/api/sources/sync` 拉取最新 Animeko 订阅（默认 `https://sub.creamycake.org/v1/css1.json`，可自定义）与 KazumiRules 的 XPath 规则；
-- 合并规则：**同名（`arguments.name`）保留现有配置**，仅追加新片源；Kazumi API 模式规则暂不支持，会跳过并在结果中说明；
+- 同名冲突处理：逐个列出同名片源，分别选择 **保留现有** 或 **使用远端**，并提供 **全部保留 / 全部覆盖**；没有冲突的新增片源会直接并入；
+- Kazumi API 模式规则暂不支持，会跳过并在结果中说明；
 - 合并结果写入设置页 JSON 编辑器，点击“保存设置”后生效。
 
 > 提示：部分站点使用 Cloudflare 或自定义播放器加密（如 macCMS `encrypt=3`），需要配置 Browserless 才能完成渲染与视频地址捕获；无 Browserless 时仍可完成搜索、选源与剧集解析。
@@ -193,8 +195,8 @@ Token 仅保存在浏览器 localStorage，用于读取收藏和更新观看进�
 
 访问 `/bt`（或从番剧详情页点击“BT 源（实验）”）：
 
-- 搜索源：蜜柑计划 RSS + 动漫花园 RSS，由 `/api/bt/search` 服务端解析（避免 CORS），返回标题、大小、发布时间与 magnet；
-- 播放：浏览器端 WebTorrent（`/vendor/webtorrent.min.js`）+ Service Worker（`/sw.min.js`）通过 Range 请求边下边看，自动附带 WebRTC tracker；
+- 搜索源：蜜柑计划 RSS + 动漫花园 RSS，由 `/api/bt/search` 服务端解析（避免 CORS），返回标题、大小、发布时间与 magnet；支持可选 **集数** 参数，按标题集号/区间过滤种子；
+- 播放：浏览器端 WebTorrent（`/vendor/webtorrent.min.js`）+ Service Worker（`/sw.min.js`）通过 Range 请求边下边看，自动附带 WebRTC tracker；种子包含多集文件时可选择文件，并优先匹配搜索时指定的集数；
 - 限制：浏览器端 WebTorrent 只能连接 WebRTC 节点，部分种子可能无法获取元数据；MKV / HEVC / 10-bit 等编码浏览器无法解码，建议优先尝试 MP4；需要 HTTPS 或 localhost 环境；
 - 构建时 `scripts/copy-vendor.mjs` 会把 WebTorrent 浏览器包复制到 `public/vendor/` 与 `public/sw.min.js`（已加入 `.gitignore`，`npm run dev` / `npm run build` 自动执行）。
 
@@ -225,7 +227,7 @@ Vercel 构建命令使用 `vercel-build`（即 `npm run build`，会先生成油
 
 ## 🧪 测试
 
-`tests/` 覆盖片源搜索/剧集解析、JSONPath 与模板、订阅校验（含 json-api / kazumi）、json-api 引擎、Animeko/Kazumi 同步合并、BT RSS 解析、视频地址工具与 macCMS 解码、缓存 TTL/LRU、版本比较、并发与重试工具函数。CI 配置位于 `.github/workflows/ci.yml`。
+`tests/` 覆盖片源搜索/剧集解析、JSONPath 与模板、订阅校验（含 json-api / kazumi）、json-api 引擎、Animeko/Kazumi 同步冲突处理、BT RSS 解析与集数识别/文件选择、视频地址工具与 macCMS 解码、缓存 TTL/LRU、版本比较、并发与重试工具函数。CI 配置位于 `.github/workflows/ci.yml`。
 
 ## 📄 开源协议
 

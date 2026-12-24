@@ -1,5 +1,5 @@
 import { AppError } from '../../src/shared/errors.js';
-import { searchBtFeeds, type BtSourceId } from '../_lib/bt.js';
+import { filterItemsByEpisode, searchBtFeeds, type BtSourceId } from '../_lib/bt.js';
 import {
   applyCors,
   handlePreflight,
@@ -44,10 +44,29 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         : SOURCES.filter((source) => source === sourceParam);
     if (sources.length === 0) throw new AppError('validation', 'source 仅支持 mikan / dmhy / all');
 
+    const episodeParam = (url.searchParams.get('episode') ?? '').trim();
+    let episode: number | undefined;
+    if (episodeParam) {
+      const parsed = Number(episodeParam);
+      if (!Number.isInteger(parsed) || parsed < 1 || parsed > 9999) {
+        throw new AppError('validation', 'episode 必须是 1-9999 的整数');
+      }
+      episode = parsed;
+    }
+
     const result = await searchBtFeeds(keyword, sources);
+    let items = result.items;
+    let episodeMatched: boolean | undefined;
+    if (episode != null) {
+      const filtered = filterItemsByEpisode(items, episode);
+      items = filtered.items;
+      episodeMatched = filtered.matched;
+    }
     sendJson(res, 200, {
       keyword,
-      items: result.items,
+      episode: episode ?? null,
+      episodeMatched: episodeMatched ?? null,
+      items,
       errors: result.errors,
     });
   } catch (error) {

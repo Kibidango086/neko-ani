@@ -1,3 +1,5 @@
+import { extractEpisodeNumber, listVideoFiles, pickFileForEpisode } from '@/shared/bt';
+
 interface WtFile {
   name: string;
   length: number;
@@ -70,15 +72,11 @@ export function loadWebTorrent(): Promise<WtConstructor> {
   return loadPromise;
 }
 
-const VIDEO_EXT = /\.(mp4|m4v|webm|mkv|mov|avi|ts)$/i;
-const PREFERRED_EXT = /\.(mp4|m4v|webm)$/i;
-
-function pickFile(files: WtFile[]): WtFile | undefined {
-  const videos = files.filter((file) => VIDEO_EXT.test(file.name));
-  const pool = videos.length > 0 ? videos : files;
-  const preferred = pool.filter((file) => PREFERRED_EXT.test(file.name));
-  const candidates = preferred.length > 0 ? preferred : pool;
-  return [...candidates].sort((a, b) => b.length - a.length)[0];
+export interface BtFileInfo {
+  index: number;
+  name: string;
+  length: number;
+  episode: number | null;
 }
 
 export interface BtStreamStats {
@@ -92,6 +90,8 @@ export interface BtStreamStats {
 export interface BtStreamHandlers {
   onStatus?: (status: string) => void;
   onFile?: (name: string) => void;
+  onFiles?: (files: BtFileInfo[]) => void;
+  onCurrentFile?: (index: number) => void;
   onStats?: (stats: BtStreamStats) => void;
   onError?: (message: string) => void;
   onDone?: () => void;
@@ -99,12 +99,14 @@ export interface BtStreamHandlers {
 
 export interface BtStreamHandle {
   destroy: () => void;
+  setFile: (index: number) => void;
 }
 
 export async function startBtStream(
   magnet: string,
   video: HTMLVideoElement,
   handlers: BtStreamHandlers,
+  options: { preferredEpisode?: number } = {},
 ): Promise<BtStreamHandle> {
   if (!('serviceWorker' in navigator)) {
     throw new Error('当前浏览器不支持 Service Worker，无法边下边看');
@@ -125,6 +127,7 @@ export async function startBtStream(
   let statsTimer: ReturnType<typeof setInterval> | undefined;
   let metadataTimer: ReturnType<typeof setTimeout> | undefined;
   let torrent: WtTorrent | null = null;
+  let playIndex: ((index: number) => void) | null = null;
 
   const destroy = () => {
     if (destroyed) return;
@@ -172,26 +175,40 @@ export async function startBtStream(
     torrent = readyTorrent;
     if (metadataTimer) clearTimeout(metadataTimer);
 
-    const file = pickFile(readyTorrent.files ?? []);
-    if (!file) {
+    const files = listVideoFiles(readyTorrent.files ?? []);
+    if (files.length === 0) {
       handlers.onError?.('种子中没有可播放的文件');
       destroy();
       return;
     }
 
-    handlers.onFile?.(file.name);
-    handlers.onStatus?.('开始边下边看');
+    handlers.onFiles?.(
+      files.map((file, index) => ({
+        index,
+        name: file.name,
+        length: file.length,
+        episode: extractEpisodeNumber(file.name),
+      })),
+    );
 
-    try {
-      file.streamTo(video);
-      void video.play().catch(() => {
-        /* 浏览器可能阻止自动播放，用户手动点击即可 */
-      });
-    } catch (error) {
-      handlers.onError?.(error instanceof Error ? error.message : String(error));
-      destroy();
-      return;
-    }
+    playIndex = (index: number) => {
+      const file = files[index];
+      if (!file || destroyed) return;
+      try {
+        file.streamTo(video);
+        void video.play().catch(() => {
+          /* 浏览器可能阻止自动播放，用户手动点击即可 */
+        });
+        handlers.onFile?.(file.name);
+        handlers.onCurrentFile?.(index);
+        handlers.onStatus?.('开始边下边看');
+      } catch (error) {
+        handlers.onError?.(error instanceof Error ? error.message : String(error));
+      }
+    };
+
+    const picked = pickFileForEpisode(files, options.preferredEpisode) ?? files[0];
+    playIndex(files.indexOf(picked));
 
     statsTimer = setInterval(() => {
       if (destroyed || !torrent) return;
@@ -211,5 +228,8 @@ export async function startBtStream(
     });
   });
 
-  return { destroy };
+  return {
+    destroy,
+    setFile: (index: number) => playIndex?.(index),
+  };
 }
