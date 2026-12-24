@@ -124,7 +124,7 @@ export function PopoverContent({
           role="dialog"
           layoutId={`popover-${uniqueId}`}
           className={cn(
-            'fixed bottom-4 right-4 z-50 max-h-[calc(100dvh-2rem)] w-[min(420px,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-outline-variant bg-surface-container-high p-4 text-popover-foreground shadow-lg',
+            'fixed bottom-4 right-4 z-[9999] max-h-[calc(100dvh-2rem)] w-[min(420px,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-outline-variant bg-surface-container-high p-4 text-popover-foreground shadow-lg',
             className,
           )}
         >
