@@ -14,6 +14,7 @@ import {
   resolveJsonApiVideoUrl,
   searchJsonApiSource,
 } from './json-api';
+import { getKazumiEpisodes, searchKazumiSource } from './kazumi';
 import type {
   ExtractVideoRequest,
   ExtractVideoResponse,
@@ -63,6 +64,9 @@ export async function searchSource(
 
   if (source.factoryId === 'json-api') {
     return cached(key, CACHE_TTL.sourceSearch, () => searchJsonApiSource(source, q, signal), signal);
+  }
+  if (source.factoryId === 'kazumi') {
+    return cached(key, CACHE_TTL.sourceSearch, () => searchKazumiSource(source, q, signal), signal);
   }
 
   const isJsonPath = (searchConfig.subjectFormatId || 'a') === 'json-path-indexed';
@@ -147,6 +151,9 @@ export async function getEpisodes(
 
   if (source.factoryId === 'json-api') {
     return cached(key, CACHE_TTL.sourceEpisodes, () => getJsonApiEpisodes(source, detailUrl, signal), signal);
+  }
+  if (source.factoryId === 'kazumi') {
+    return cached(key, CACHE_TTL.sourceEpisodes, () => getKazumiEpisodes(source, detailUrl, signal), signal);
   }
 
   return cached(

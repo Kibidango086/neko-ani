@@ -1,10 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Star } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { ShiftCard } from '@/components/ui/shift-card';
 import type { BangumiSubject } from '@/shared/types';
-import { subjectImage, subjectScore, subjectTitle } from '@/shared/bangumi';
+import { subjectDate, subjectImage, subjectScore, subjectTitle, subjectTotalEpisodes } from '@/shared/bangumi';
 
 interface AnimeCardProps {
   subject: BangumiSubject;
@@ -15,27 +15,27 @@ export const AnimeCard: React.FC<AnimeCardProps> = ({ subject, progress }) => {
   const title = subjectTitle(subject);
   const image = subjectImage(subject, 'large');
   const score = subjectScore(subject);
+  const date = subjectDate(subject)?.slice(0, 4);
+  const total = progress?.total || subjectTotalEpisodes(subject);
   const percent =
-    progress && progress.total > 0
-      ? Math.min(100, (progress.current / progress.total) * 100)
-      : 0;
+    progress && total > 0 ? Math.min(100, (progress.current / total) * 100) : 0;
 
   return (
     <Link
       to={`/subject/${subject.id}`}
-      className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+      className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
     >
-      <ShiftCard
-        overlay
-        revealHeight={36}
-        reveal={
-          <div className="flex h-9 items-center justify-between bg-background/95 px-2.5 text-xs text-muted-foreground">
-            <span>查看详情</span>
-            <ArrowUpRight className="size-3.5" aria-hidden />
-          </div>
-        }
-      >
-        <div className="relative aspect-[2/3] overflow-hidden bg-secondary">
+      <div className="relative aspect-video overflow-hidden rounded-xl bg-surface-container-high">
+        <ShiftCard
+          overlay
+          revealHeight={32}
+          className="size-full rounded-xl border-0 bg-transparent"
+          reveal={
+            <div className="flex h-8 items-center justify-center bg-black/80 text-xs text-white">
+              查看详情
+            </div>
+          }
+        >
           {image ? (
             <img
               src={image}
@@ -49,30 +49,35 @@ export const AnimeCard: React.FC<AnimeCardProps> = ({ subject, progress }) => {
               {title.slice(0, 1)}
             </div>
           )}
-        </div>
+        </ShiftCard>
 
-        <div className="space-y-1.5 p-2.5">
-          <h3 className="line-clamp-2 text-sm font-medium leading-snug">{title}</h3>
-          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-            {score != null ? (
-              <span className="inline-flex items-center gap-1">
-                <Star className="size-3 text-primary" fill="currentColor" aria-hidden />
-                {score.toFixed(1)}
-              </span>
-            ) : (
-              <span>暂无评分</span>
-            )}
-            {progress && progress.total > 0 && (
-              <span className="truncate">
-                {Math.min(progress.current, progress.total)}/{progress.total} 集
-              </span>
-            )}
+        {score != null && (
+          <span className="pointer-events-none absolute right-2 top-2 inline-flex items-center gap-1 rounded-md bg-black/75 px-1.5 py-0.5 text-xs font-medium text-white">
+            <Star className="size-3 text-primary" fill="currentColor" aria-hidden />
+            {score.toFixed(1)}
+          </span>
+        )}
+
+        {progress && total > 0 && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0">
+            <Progress value={percent} className="h-1 rounded-none bg-white/25" aria-label="观看进度" />
           </div>
-          {progress && progress.total > 0 && (
-            <Progress value={percent} className="h-1" aria-label="观看进度" />
+        )}
+      </div>
+
+      <div className="mt-2.5 space-y-1 px-0.5">
+        <h3 className="line-clamp-2 text-sm font-medium leading-snug">{title}</h3>
+        <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+          <span>Bangumi</span>
+          {date && <span>· {date}</span>}
+          {total > 0 && <span>· {total} 集</span>}
+          {progress && total > 0 && (
+            <span>
+              · 看到第 {Math.min(progress.current, total)} 集
+            </span>
           )}
-        </div>
-      </ShiftCard>
+        </p>
+      </div>
     </Link>
   );
 };

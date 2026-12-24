@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { CalendarDays, ListVideo, RefreshCw, Search, UserRound } from 'lucide-react';
 import { useSettings } from '@/core/settings';
@@ -27,11 +27,31 @@ const COLLECTION_FILTERS: Array<{ value: CollectionFilter; label: string }> = [
   { value: 'all', label: '全部' },
 ];
 
+const chipClass = (active: boolean) =>
+  cn(
+    'relative shrink-0 rounded-lg border px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
+    active
+      ? 'border-transparent bg-secondary text-secondary-foreground'
+      : 'border-outline-variant text-foreground hover:bg-surface-container-high',
+  );
+
 export const HomePage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { settings } = useSettings();
   const token = settings.bangumiToken.trim();
-  const [tab, setTab] = useState<HomeTab>('calendar');
+  const [tab, setTab] = useState<HomeTab>(
+    searchParams.get('tab') === 'collection' ? 'collection' : 'calendar',
+  );
+
+  useEffect(() => {
+    setTab(searchParams.get('tab') === 'collection' ? 'collection' : 'calendar');
+  }, [searchParams]);
+
+  const changeTab = (next: HomeTab) => {
+    setTab(next);
+    setSearchParams(next === 'collection' ? { tab: 'collection' } : {}, { replace: true });
+  };
 
   /* ------------------------------- 放送日历 ------------------------------- */
   const [calendar, setCalendar] = useState<BangumiCalendarDay[]>([]);
@@ -107,7 +127,7 @@ export const HomePage: React.FC = () => {
 
   const calendarPanel = (
     <section className="space-y-4" aria-label="放送日历">
-      <div className="flex gap-1 overflow-x-auto pb-1">
+      <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 md:mx-0 md:px-0">
         {WEEKDAYS.map((day) => {
           const active = day.id === selectedDay;
           return (
@@ -117,30 +137,18 @@ export const HomePage: React.FC = () => {
               aria-pressed={active}
               aria-current={day.id === today ? 'date' : undefined}
               onClick={() => setSelectedDay(day.id)}
-              className={cn(
-                'relative shrink-0 rounded-md px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
-                active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
-              )}
+              className={chipClass(active)}
             >
-              {active && (
-                <motion.span
-                  layoutId="weekday-active"
-                  className="absolute inset-0 rounded-md bg-secondary"
-                  transition={{ type: 'spring', bounce: 0.1, duration: 0.3 }}
-                />
-              )}
-              <span className="relative z-10">
-                {day.label}
-                <span className="ml-1.5 text-xs text-muted-foreground">{countByDay.get(day.id) ?? 0}</span>
-                {day.id === today && <span className="ml-1.5 text-xs text-muted-foreground">今天</span>}
-              </span>
+              {day.label}
+              <span className="ml-1.5 text-xs opacity-70">{countByDay.get(day.id) ?? 0}</span>
+              {day.id === today && <span className="ml-1.5 text-xs opacity-70">今天</span>}
             </button>
           );
         })}
       </div>
 
       {calLoading ? (
-        <CardSkeleton count={12} />
+        <CardSkeleton count={8} />
       ) : calError ? (
         <ErrorState message={calError} onRetry={() => setCalNonce((n) => n + 1)} />
       ) : dayItems.length === 0 ? (
@@ -155,7 +163,7 @@ export const HomePage: React.FC = () => {
           variants={gridVariants}
           initial="hidden"
           animate="show"
-          className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
+          className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
         >
           {dayItems.map((subject) => (
             <motion.div key={subject.id} variants={gridItemVariants}>
@@ -176,46 +184,33 @@ export const HomePage: React.FC = () => {
     />
   ) : (
     <section className="space-y-4" aria-label="我的追番">
-      <div className="flex flex-wrap items-center gap-1">
-        {COLLECTION_FILTERS.map((item) => {
-          const active = filter === item.value;
-          return (
-            <button
-              key={String(item.value)}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setFilter(item.value)}
-              className={cn(
-                'relative rounded-md px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
-                active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {active && (
-                <motion.span
-                  layoutId="collection-filter-active"
-                  className="absolute inset-0 rounded-md bg-secondary"
-                  transition={{ type: 'spring', bounce: 0.1, duration: 0.3 }}
-                />
-              )}
-              <span className="relative z-10">{item.label}</span>
-            </button>
-          );
-        })}
+      <div className="-mx-3 flex items-center gap-2 overflow-x-auto px-3 pb-1 md:mx-0 md:px-0">
+        {COLLECTION_FILTERS.map((item) => (
+          <button
+            key={String(item.value)}
+            type="button"
+            aria-pressed={filter === item.value}
+            onClick={() => setFilter(item.value)}
+            className={chipClass(filter === item.value)}
+          >
+            {item.label}
+          </button>
+        ))}
         <Button
-          size="sm"
+          size="icon-sm"
           variant="ghost"
-          className="ml-auto"
+          className="ml-auto shrink-0"
+          aria-label="刷新追番列表"
           onClick={() => setColNonce((n) => n + 1)}
         >
           <RefreshCw aria-hidden />
-          刷新
         </Button>
       </div>
 
       <AnimatePresence mode="wait" initial={false}>
         {colLoading ? (
           <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <CardSkeleton count={12} />
+            <CardSkeleton count={8} />
           </motion.div>
         ) : colError ? (
           <motion.div key="error" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
@@ -236,7 +231,7 @@ export const HomePage: React.FC = () => {
             initial="hidden"
             animate="show"
             exit={{ opacity: 0 }}
-            className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
+            className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
           >
             {collections.map((item) =>
               item.subject ? (
@@ -258,19 +253,19 @@ export const HomePage: React.FC = () => {
   );
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+    <div className="mx-auto max-w-[1600px] space-y-4">
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <TextAnimate
             as="h1"
-            text="新番与追番"
-            className="text-2xl font-semibold tracking-tight md:text-3xl"
+            text="首页"
+            className="text-xl font-semibold tracking-tight md:text-2xl"
           />
-          <p className="mt-1.5 text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground">
             按星期查看 Bangumi 放送表，或浏览你在看的番剧。
           </p>
         </div>
-        <Button variant="outline" onClick={() => navigate('/search')}>
+        <Button variant="outline" size="sm" onClick={() => navigate('/search')}>
           <Search aria-hidden />
           搜索番剧
         </Button>
@@ -278,7 +273,7 @@ export const HomePage: React.FC = () => {
 
       <DirectionAwareTabs
         value={tab}
-        onValueChange={(id) => setTab(id as HomeTab)}
+        onValueChange={(id) => changeTab(id as HomeTab)}
         tabs={[
           {
             id: 'calendar',

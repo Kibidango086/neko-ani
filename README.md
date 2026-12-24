@@ -4,7 +4,7 @@
 
 一个结合 **Bangumi** 的简洁在线看番网站。灵感来自 [Animeko](https://github.com/open-ani/animeko)。
 
-产品形态仍然是纯网站：Vite + React 19 + **Cult UI / shadcn-ui** 前端（Motion 动效）、Vercel Serverless API、Tampermonkey 油猴脚本负责片源站点的 CORS 桥接、Browserless 负责动态播放页的视频地址解析。
+产品形态仍然是纯网站：Vite + React 19 + **Cult UI / shadcn-ui** 前端（Motion 动效）、**Material You** 默认暗色配色、YouTube 风格布局、Vercel Serverless API、Tampermonkey 油猴脚本负责片源站点的 CORS 桥接、Browserless 负责动态播放页的视频地址解析。
 
 ## ✨ 功能
 
@@ -17,7 +17,10 @@
 - **视频提取**：直连页面优先（含 macCMS `player_xxxx` 的 `encrypt=1/2` 本地解码），支持 `matchNestedUrl` 嵌套播放页、iframe / `<video>` / `<source>`、自定义 `matchVideoUrl`（含 `^...$` 锚定与命名分组 `v`）；失败时交给 Browserless 渲染、网络请求捕获与自动点击播放。
 - **在线播放**：HLS（hls.js，按需加载）与 MP4 原生播放；HLS 通过油猴桥接拉取 m3u8 / 分片，并按片源配置附带 Referer / User-Agent / Cookie；原生视频跨域失败时自动回退到油猴拉取 Blob 播放。
 - **片源诊断**：设置页可输入关键词，一键测试所有已配置片源的搜索结果与剧集解析，快速定位失效片源。
-- **响应式动效**：页面切换、Tab 方向滑动、星期/线路/筛选切换、卡片悬停揭示、进度数字滚动、可展开面板均由 Motion 驱动，并遵循系统 `prefers-reduced-motion` 设置；桌面侧栏与移动底栏自适应切换。
+- **片源同步**：设置页“从 Animeko / Kazumi 同步”按钮先请求用户授权，再从 Animeko 订阅（`sub.creamycake.org/v1/css1.json`）与 KazumiRules 拉取最新规则并并入当前配置；**同名片源保留现有配置**，不覆盖。支持自定义 Animeko 订阅地址。
+- **BT 实验（边下边看）**：新增 `/bt` 页面，从**蜜柑计划**与**动漫花园** RSS 搜索 BT 资源，在浏览器中通过 WebTorrent + Service Worker 尝试边下边看；使用 Cult UI DynamicIsland 展示流媒体状态，支持复制 magnet、打开资源页、查看节点/速度/进度。
+- **响应式动效**：页面切换、Tab 方向滑动、星期/线路/筛选切换、卡片悬停揭示、进度数字滚动、可展开面板、DynamicIsland 状态胶囊、Dock 快捷操作均由 Motion 驱动，并遵循系统 `prefers-reduced-motion` 设置；桌面侧栏 + 移动抽屉/底栏自适应切换。
+- **YouTube 风格布局**：顶部应用栏（居中搜索）、桌面左侧导航栏、移动端抽屉与底部导航；首页 16:9 视频卡片网格与筛选 chips；搜索页列表式结果；播放页左侧播放器/标题/操作/简介，右侧片源与剧集面板。
 - **自动同步进度**（可选）：打开剧集时自动把 Bangumi 进度更新到对应集数。
 - **设置**：Bangumi Token、Browserless Keys（多 Key 轮换）、片源 JSON 编辑/校验/导入导出、缓存管理。
 - **兼容迁移**：自动迁移旧版本的 `bangumi_token` / `source_json` / `browserless_endpoints`。
@@ -28,8 +31,10 @@
 src/
   shared/        纯函数与共享类型（前端 / API / 油猴脚本共用）
     types.ts         领域类型
-    source-schema.ts 片源订阅解析与校验（web-selector / json-api）
+    source-schema.ts 片源订阅解析与校验（web-selector / json-api / kazumi）
     source-parser.ts 搜索关键词归一化、HTML/JSON 搜索结果与剧集解析
+    source-sync.ts   Animeko / Kazumi 规则转换与同名合并（前后端共用）
+    xpath.ts         浏览器端 XPath 辅助（Kazumi 规则）
     jsonpath.ts      轻量 JSONPath 求值器（json-api 数据源）
     template.ts      `{var}` 模板与请求头解析
     regex.ts         Kotlin/Java 正则兼容层
@@ -45,19 +50,25 @@ src/
     userscript.tsx   油猴脚本状态检测
   data/          数据层
     bangumi/         Bangumi API 客户端 + 带缓存/去重的 Repository
-    sources/         片源搜索、剧集获取、视频解析服务（含 json-api 引擎）
+    sources/         片源搜索、剧集获取、视频解析服务（含 json-api / kazumi 引擎、同步服务）
+    bt/              蜜柑计划 / 动漫花园 BT 搜索服务
   mechanisms/    机制
     player/          hls.js Bridge Loader、VideoPlayer
+    bt/              WebTorrent 浏览器端边下边看（Service Worker 流媒体）
   features/      页面
     home/ search/ details/ settings/ watch/
   components/    通用组件
     ui/             基于 shadcn/ui 与 Cult UI 的基础组件
-                    （DirectionAwareTabs / TextAnimate / RollingNumber / ShiftCard / Expandable 等）
+                    （DirectionAwareTabs / TextAnimate / RollingNumber / ShiftCard /
+                     Expandable / Popover / SortableList / CopyButton / Timer /
+                     DynamicIsland / Dock 等）
   styles/        Tailwind v4 + shadcn 主题令牌（中性暗色 + 单一琥珀强调色）
   userscript/    油猴脚本源码（构建为 neko-helper.user.js）
 api/
-  _lib/          Serverless 公共逻辑（HTTP、Browserless、视频提取）
+  _lib/          Serverless 公共逻辑（HTTP、Browserless、视频提取、BT RSS 解析）
   extract-video.ts
+  bt/search.ts   蜜柑计划 + 动漫花园 RSS 搜索
+  sources/sync.ts Animeko + Kazumi 片源同步代理
   helper.user.js 的源码入口 helper.user.ts
   health.ts
 scripts/
@@ -68,8 +79,10 @@ tests/          Vitest 单元测试
 ### 关键设计
 
 - **片源解析只写一份**：`src/shared/source-parser.ts`、`src/data/sources/json-api.ts` 同时被前端和测试使用；油猴脚本只负责通用 CORS 请求（`GM_xmlhttpRequest`），不再重复实现解析逻辑。
-- **UI 基于 Cult UI + shadcn/ui**：通过 shadcn 注册表引入 Cult UI 组件（DirectionAwareTabs、TextAnimate、RollingNumber、ShiftCard、Expandable），其余基础控件（Button / Input / Textarea / Label / Switch / Select / Progress / Spinner / Skeleton）为 shadcn 风格封装，动效统一使用 `motion/react`；`components.json` 已配置 `@cult-ui` 注册表，后续可直接用 `npx shadcn@latest add @cult-ui/{name}` 扩展。
-- **设计约束（Kill AI Slop）**：全站只使用一个琥珀色强调色；中性暗色背景与清晰的字号/留白层级；不使用蓝紫渐变、渐变文字、毛玻璃、发光圆点、emoji、徽章/药丸堆叠、同色图标砖、超大阴影或彩色左边框卡片；所有装饰性动效都可被 `prefers-reduced-motion` 关闭。
+- **UI 基于 Cult UI + shadcn/ui**：通过 shadcn 注册表引入并适配 Cult UI 组件——DirectionAwareTabs、TextAnimate、RollingNumber、ShiftCard、Expandable、Popover、SortableList、CopyButton、Timer、DynamicIsland、Dock；其余基础控件（Button / Input / Textarea / Label / Switch / Select / Progress / Spinner / Skeleton）为 shadcn 风格封装，动效统一使用 `motion/react`；`components.json` 已配置 `@cult-ui` 注册表，后续可直接用 `npx shadcn@latest add @cult-ui/{name}` 扩展。
+- **配色**：默认 Material You（Material 3）基线暗色方案：`#141218` 背景、`#E6E1E5` 前景、`#D0BCFF` primary、`#4A4458` secondary container、`#EFB8C8` tertiary，以及 `surface-container-*` 层次令牌；不使用自定义品牌色覆盖。
+- **布局**：参考 YouTube——顶部搜索栏 + 桌面侧栏 / 移动抽屉与底部导航；首页视频卡片网格 + chips；搜索页列表结果；播放页主列播放器/信息 + 右侧片源/剧集面板。
+- **设计约束**：保留清晰的层级、留白与单一语义焦点，避免无意义装饰；所有装饰性动效均可被 `prefers-reduced-motion` 关闭。
 - **数据请求链路**：Bangumi API 优先直连（支持 CORS），失败时回退到油猴 Bridge；片源站点抓取强制走 Bridge；视频解析走 `/api/extract-video`。
 - **缓存**：公共数据（番剧、搜索、日历、片源搜索、剧集）持久化到 localStorage（带 TTL）；含 Token 的收藏数据只放内存缓存。
 - **性能**：片源搜索并发 4、按片源流式更新；HLS 仅在播放时动态加载；页面路由懒加载；请求去重与 Abort 取消。
@@ -166,7 +179,24 @@ Token 仅保存在浏览器 localStorage，用于读取收藏和更新观看进�
 
 保存前会实时校验并列出有效片源、错误和警告；支持格式化、导入文件、导出文件。配置完成后可在 **设置 → 片源诊断** 中输入关键词，查看每个片源的搜索结果数与首条结果的剧集解析数。
 
+#### 从 Animeko / Kazumi 同步
+
+设置页点击 **从 Animeko / Kazumi 同步**，在弹出面板中阅读说明并勾选授权后，点击 **授权并同步**：
+
+- 服务端代理 `/api/sources/sync` 拉取最新 Animeko 订阅（默认 `https://sub.creamycake.org/v1/css1.json`，可自定义）与 KazumiRules 的 XPath 规则；
+- 合并规则：**同名（`arguments.name`）保留现有配置**，仅追加新片源；Kazumi API 模式规则暂不支持，会跳过并在结果中说明；
+- 合并结果写入设置页 JSON 编辑器，点击“保存设置”后生效。
+
 > 提示：部分站点使用 Cloudflare 或自定义播放器加密（如 macCMS `encrypt=3`），需要配置 Browserless 才能完成渲染与视频地址捕获；无 Browserless 时仍可完成搜索、选源与剧集解析。
+
+## 🧪 BT 实验（边下边看）
+
+访问 `/bt`（或从番剧详情页点击“BT 源（实验）”）：
+
+- 搜索源：蜜柑计划 RSS + 动漫花园 RSS，由 `/api/bt/search` 服务端解析（避免 CORS），返回标题、大小、发布时间与 magnet；
+- 播放：浏览器端 WebTorrent（`/vendor/webtorrent.min.js`）+ Service Worker（`/sw.min.js`）通过 Range 请求边下边看，自动附带 WebRTC tracker；
+- 限制：浏览器端 WebTorrent 只能连接 WebRTC 节点，部分种子可能无法获取元数据；MKV / HEVC / 10-bit 等编码浏览器无法解码，建议优先尝试 MP4；需要 HTTPS 或 localhost 环境；
+- 构建时 `scripts/copy-vendor.mjs` 会把 WebTorrent 浏览器包复制到 `public/vendor/` 与 `public/sw.min.js`（已加入 `.gitignore`，`npm run dev` / `npm run build` 自动执行）。
 
 ## ☁️ 部署到 Vercel
 
@@ -195,7 +225,7 @@ Vercel 构建命令使用 `vercel-build`（即 `npm run build`，会先生成油
 
 ## 🧪 测试
 
-`tests/` 覆盖片源搜索/剧集解析、JSONPath 与模板、订阅校验（含 json-api）、json-api 引擎、视频地址工具与 macCMS 解码、缓存 TTL/LRU、版本比较、并发与重试工具函数。CI 配置位于 `.github/workflows/ci.yml`。
+`tests/` 覆盖片源搜索/剧集解析、JSONPath 与模板、订阅校验（含 json-api / kazumi）、json-api 引擎、Animeko/Kazumi 同步合并、BT RSS 解析、视频地址工具与 macCMS 解码、缓存 TTL/LRU、版本比较、并发与重试工具函数。CI 配置位于 `.github/workflows/ci.yml`。
 
 ## 📄 开源协议
 

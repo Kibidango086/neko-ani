@@ -10,6 +10,7 @@ const HomePage = lazy(() => import('@/features/home/HomePage').then((m) => ({ de
 const SearchPage = lazy(() => import('@/features/search/SearchPage').then((m) => ({ default: m.SearchPage })));
 const DetailsPage = lazy(() => import('@/features/details/DetailsPage').then((m) => ({ default: m.DetailsPage })));
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const BtPage = lazy(() => import('@/features/bt/BtPage').then((m) => ({ default: m.BtPage })));
 
 class AppErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -54,6 +55,7 @@ const App: React.FC = () => {
                   <Route path="/search" element={<SearchPage />} />
                   <Route path="/subject/:id" element={<DetailsPage />} />
                   <Route path="/settings" element={<SettingsPage />} />
+                  <Route path="/bt" element={<BtPage />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Route>
               </Routes>

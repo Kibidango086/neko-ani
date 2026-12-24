@@ -7,7 +7,7 @@ export interface SourceParseResult {
 }
 
 const DEFAULT_TIER = 100;
-const SUPPORTED_FACTORIES = new Set(['web-selector', 'json-api']);
+const SUPPORTED_FACTORIES = new Set(['web-selector', 'json-api', 'kazumi']);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -31,6 +31,17 @@ function extractRawList(root: unknown): unknown[] | null {
 function validateWebSelectorSearchConfig(searchConfig: Record<string, unknown>): string | null {
   if (typeof searchConfig.searchUrl !== 'string' || !searchConfig.searchUrl.trim()) {
     return 'searchConfig.searchUrl 缺失或为空';
+  }
+  return null;
+}
+
+function validateKazumiSearchConfig(searchConfig: Record<string, unknown>): string | null {
+  const rule = isRecord(searchConfig.kazumi) ? searchConfig.kazumi : null;
+  if (!rule) return 'searchConfig.kazumi 缺失';
+  for (const field of ['searchURL', 'searchList', 'searchName', 'searchResult', 'chapterRoads', 'chapterResult']) {
+    if (typeof rule[field] !== 'string' || !String(rule[field]).trim()) {
+      return `searchConfig.kazumi.${field} 缺失`;
+    }
   }
   return null;
 }
@@ -126,7 +137,9 @@ export function parseSourceSubscription(raw: string): SourceParseResult {
     const configError =
       factoryId === 'json-api'
         ? validateJsonApiSearchConfig(searchConfig)
-        : validateWebSelectorSearchConfig(searchConfig);
+        : factoryId === 'kazumi'
+          ? validateKazumiSearchConfig(searchConfig)
+          : validateWebSelectorSearchConfig(searchConfig);
     if (configError) {
       errors.push(`片源「${name}」：${configError}`);
       return;

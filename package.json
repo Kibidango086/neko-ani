@@ -8,13 +8,14 @@
   },
   "scripts": {
     "build:userscript": "node scripts/build-userscript.mjs",
-    "dev": "npm run build:userscript && vite",
-    "build": "npm run build:userscript && tsc --noEmit && vite build",
+    "dev": "npm run build:userscript && npm run copy:vendor && vite",
+    "build": "npm run build:userscript && npm run copy:vendor && tsc --noEmit && vite build",
     "vercel-build": "npm run build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "copy:vendor": "node scripts/copy-vendor.mjs"
   },
   "dependencies": {
     "@radix-ui/react-label": "^2.1.21",
@@ -31,7 +32,8 @@
     "react-dom": "^19.2.0",
     "react-router-dom": "^6.28.0",
     "react-use-measure": "^2.1.7",
-    "tailwind-merge": "^3.7.3"
+    "tailwind-merge": "^3.7.3",
+    "webtorrent": "^3.0.21"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.18",

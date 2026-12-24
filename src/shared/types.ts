@@ -223,9 +223,27 @@ export interface JsonApiPlayStage {
   videoHeaders?: string;
 }
 
+export interface KazumiRule {
+  name: string;
+  version?: string;
+  baseURL?: string;
+  searchURL?: string;
+  searchList?: string;
+  searchName?: string;
+  searchResult?: string;
+  chapterRoads?: string;
+  chapterResult?: string;
+  referer?: string;
+  userAgent?: string;
+  usePost?: boolean;
+  [key: string]: unknown;
+}
+
 export interface SearchConfig {
   /** web-selector 搜索地址模板；json-api 数据源可能为空 */
   searchUrl: string;
+  /* kazumi 数据源字段 */
+  kazumi?: KazumiRule;
   /* json-api 数据源字段 */
   baseUrl?: string;
   headers?: string;

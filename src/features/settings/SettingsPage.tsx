@@ -33,6 +33,8 @@ import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { TextAnimate } from '@/components/ui/text-animate';
+import { SortableList } from '@/components/ui/sortable-list';
+import { SourceSyncPopover } from './SourceSyncPopover';
 
 interface DiagItem {
   name: string;
@@ -114,10 +116,6 @@ export const SettingsPage: React.FC = () => {
     }
     setLocalKeys((prev) => [...prev, key]);
     setNewKey('');
-  };
-
-  const removeKey = (index: number) => {
-    setLocalKeys((prev) => prev.filter((_, i) => i !== index));
   };
 
   const handleSave = () => {
@@ -363,24 +361,16 @@ export const SettingsPage: React.FC = () => {
         </div>
 
         {localKeys.length > 0 ? (
-          <ul className="divide-y divide-border rounded-lg border border-border">
-            {localKeys.map((key, index) => (
-              <li key={`${key}-${index}`} className="flex items-center justify-between gap-2 px-3 py-2">
-                <span className="min-w-0 truncate font-mono text-xs" title={key}>
-                  {maskKey(key)}
-                </span>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label="删除 Key"
-                  className="text-muted-foreground hover:text-destructive"
-                  onClick={() => removeKey(index)}
-                >
-                  <Trash2 aria-hidden />
-                </Button>
-              </li>
-            ))}
-          </ul>
+          <SortableList
+            items={localKeys}
+            onReorder={setLocalKeys}
+            onRemove={(key) => setLocalKeys((prev) => prev.filter((item) => item !== key))}
+            renderItem={(key) => (
+              <span className="block truncate font-mono text-xs" title={key}>
+                {maskKey(key)}
+              </span>
+            )}
+          />
         ) : (
           <p className="rounded-lg border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
             尚未添加 Key
@@ -406,6 +396,11 @@ export const SettingsPage: React.FC = () => {
         description="支持 Animeko 订阅格式、导出的单个数据源，或数据源数组。"
         actions={
           <>
+            <SourceSyncPopover
+              existingSources={parsed.sources}
+              onMerged={(json) => setLocalSourcesJson(json)}
+              onMessage={showMessage}
+            />
             <Button size="sm" variant="outline" onClick={handleFormatJson}>
               <Wand2 aria-hidden />
               格式化

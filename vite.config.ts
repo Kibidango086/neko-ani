@@ -50,6 +50,18 @@ function devApiPlugin(env: Record<string, string>): Plugin {
             return;
           }
 
+          if (pathname === '/api/bt/search') {
+            const mod = await server.ssrLoadModule('/api/bt/search.ts');
+            await mod.default(req, res);
+            return;
+          }
+
+          if (pathname === '/api/sources/sync') {
+            const mod = await server.ssrLoadModule('/api/sources/sync.ts');
+            await mod.default(req, res);
+            return;
+          }
+
           res.statusCode = 404;
           res.setHeader('Content-Type', 'application/json');
           res.end(JSON.stringify({ error: 'Not found' }));

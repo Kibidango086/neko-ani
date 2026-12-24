@@ -347,7 +347,7 @@ function normalizeSort(raw: string, title: string, fallbackIndex: number): strin
   return trimmed;
 }
 
-function extractEpisodeSort(
+export function parseEpisodeSort(
   title: string,
   pattern: string | undefined,
   fallbackIndex: number,
@@ -387,7 +387,7 @@ function parseEpisodeElements(
     seen.add(dedupeKey);
 
     const title = textOf(el) || el.getAttribute('title')?.trim() || '';
-    const sort = extractEpisodeSort(title, matchSortPattern, index);
+    const sort = parseEpisodeSort(title, matchSortPattern, index);
     episodes.push({
       title: title || `第 ${sort} 集`,
       url,

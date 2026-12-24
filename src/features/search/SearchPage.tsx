@@ -1,20 +1,82 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Search as SearchIcon, SearchX } from 'lucide-react';
+import { Search as SearchIcon, SearchX, Star } from 'lucide-react';
 import { searchSubjects } from '@/data/bangumi/repository';
 import { isAbortError, toErrorMessage } from '@/shared/errors';
 import type { BangumiSubject } from '@/shared/types';
-import { AnimeCard } from '@/components/AnimeCard';
-import { CardSkeleton, EmptyState, ErrorState } from '@/components/States';
+import {
+  formatDate,
+  subjectDate,
+  subjectImage,
+  subjectScore,
+  subjectSummary,
+  subjectTitle,
+  subjectTotalEpisodes,
+} from '@/shared/bangumi';
+import { EmptyState, ErrorState } from '@/components/States';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { RollingNumber } from '@/components/ui/rolling-number';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { TextAnimate } from '@/components/ui/text-animate';
-import { gridItemVariants, gridVariants } from '@/lib/motion';
+import { listItemVariants, listVariants } from '@/lib/motion';
 
 const PAGE_SIZE = 20;
+
+const ResultRow: React.FC<{ subject: BangumiSubject }> = ({ subject }) => {
+  const title = subjectTitle(subject);
+  const image = subjectImage(subject, 'large');
+  const score = subjectScore(subject);
+  const summary = subjectSummary(subject);
+  const date = formatDate(subjectDate(subject));
+  const total = subjectTotalEpisodes(subject);
+
+  return (
+    <motion.li variants={listItemVariants}>
+      <Link
+        to={`/subject/${subject.id}`}
+        className="group flex flex-col gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 sm:flex-row"
+      >
+        <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-xl bg-surface-container-high sm:w-64">
+          {image ? (
+            <img
+              src={image}
+              alt={title}
+              loading="lazy"
+              decoding="async"
+              className="size-full object-cover transition-opacity duration-200 group-hover:opacity-90"
+            />
+          ) : (
+            <div className="flex size-full items-center justify-center text-2xl font-semibold text-muted-foreground">
+              {title.slice(0, 1)}
+            </div>
+          )}
+          {score != null && (
+            <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md bg-black/75 px-1.5 py-0.5 text-xs font-medium text-white">
+              <Star className="size-3 text-primary" fill="currentColor" aria-hidden />
+              {score.toFixed(1)}
+            </span>
+          )}
+        </div>
+
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <h2 className="line-clamp-2 text-base font-medium leading-snug">{title}</h2>
+          <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+            <span>Bangumi</span>
+            {date && <span>· {date}</span>}
+            {total > 0 && <span>· 共 {total} 集</span>}
+            {subject.rating?.rank ? <span>· 排名 #{subject.rating.rank}</span> : null}
+          </p>
+          {summary && (
+            <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{summary}</p>
+          )}
+        </div>
+      </Link>
+    </motion.li>
+  );
+};
 
 export const SearchPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -106,19 +168,21 @@ export const SearchPage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <header>
-        <TextAnimate
-          as="h1"
-          text="搜索番剧"
-          className="text-2xl font-semibold tracking-tight md:text-3xl"
-        />
-        <p className="mt-1.5 text-sm text-muted-foreground">
-          从 Bangumi 数据库搜索番剧，查看详情并选择片源观看。
-        </p>
+    <div className="mx-auto max-w-5xl space-y-4">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <TextAnimate
+            as="h1"
+            text="搜索"
+            className="text-xl font-semibold tracking-tight md:text-2xl"
+          />
+          <p className="mt-1 text-sm text-muted-foreground">
+            {q ? `“${q}” 的搜索结果` : '从 Bangumi 数据库搜索番剧，查看详情并选择片源观看。'}
+          </p>
+        </div>
       </header>
 
-      <form onSubmit={submit} role="search" className="flex w-full max-w-2xl items-center gap-2">
+      <form onSubmit={submit} role="search" className="flex items-center gap-2 md:hidden">
         <div className="relative min-w-0 flex-1">
           <SearchIcon
             className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -131,16 +195,29 @@ export const SearchPage: React.FC = () => {
             placeholder="输入番剧名称..."
             autoComplete="off"
             aria-label="搜索关键词"
-            className="h-10 pl-9"
+            className="h-10 rounded-full pl-9"
           />
         </div>
-        <Button type="submit" disabled={status === 'loading'} className="h-10">
+        <Button type="submit" disabled={status === 'loading'} className="h-10 rounded-full">
           {status === 'loading' && <Spinner className="size-4" />}
           搜索
         </Button>
       </form>
 
-      {status === 'loading' && <CardSkeleton count={12} />}
+      {status === 'loading' && (
+        <div className="space-y-5">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="flex flex-col gap-3 sm:flex-row">
+              <Skeleton className="aspect-video w-full shrink-0 rounded-xl sm:w-64" />
+              <div className="flex-1 space-y-2 py-1">
+                <Skeleton className="h-4 w-3/4 rounded-md" />
+                <Skeleton className="h-3 w-1/2 rounded-md" />
+                <Skeleton className="h-3 w-full rounded-md" />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {status === 'error' && (
         <ErrorState message={error ?? '搜索失败'} onRetry={() => setNonce((n) => n + 1)} />
@@ -156,14 +233,10 @@ export const SearchPage: React.FC = () => {
 
       {status === 'done' && (
         <section className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">
-              找到约 <RollingNumber value={total} className="text-foreground" /> 条结果
-            </p>
-            {results.length > 0 && (
-              <span className="text-xs text-muted-foreground">已显示 {results.length} 条</span>
-            )}
-          </div>
+          <p className="text-xs text-muted-foreground">
+            找到约 <RollingNumber value={total} className="text-foreground" /> 条结果
+            {results.length > 0 && ` · 已显示 ${results.length} 条`}
+          </p>
 
           {results.length === 0 ? (
             <EmptyState
@@ -173,19 +246,17 @@ export const SearchPage: React.FC = () => {
             />
           ) : (
             <>
-              <motion.div
+              <motion.ul
                 key={`${q}-${nonce}`}
-                variants={gridVariants}
+                variants={listVariants}
                 initial="hidden"
                 animate="show"
-                className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
+                className="space-y-5"
               >
                 {results.map((subject) => (
-                  <motion.div key={subject.id} variants={gridItemVariants}>
-                    <AnimeCard subject={subject} />
-                  </motion.div>
+                  <ResultRow key={subject.id} subject={subject} />
                 ))}
-              </motion.div>
+              </motion.ul>
 
               {results.length < total && (
                 <div className="flex justify-center pt-2">

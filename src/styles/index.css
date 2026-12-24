@@ -2,41 +2,61 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Material You (Material 3) baseline dark color scheme */
 :root,
 .dark {
   --radius: 0.75rem;
 
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.97 0 0);
+  --background: #141218;
+  --foreground: #e6e1e5;
 
-  --card: oklch(0.19 0 0);
-  --card-foreground: oklch(0.97 0 0);
-  --popover: oklch(0.2 0 0);
-  --popover-foreground: oklch(0.97 0 0);
+  --card: #211f26;
+  --card-foreground: #e6e1e5;
+  --popover: #2b2930;
+  --popover-foreground: #e6e1e5;
 
-  /* 全站唯一强调色：克制的琥珀色 */
-  --primary: oklch(0.78 0.12 78);
-  --primary-foreground: oklch(0.18 0.02 78);
+  --primary: #d0bcff;
+  --primary-foreground: #381e72;
 
-  --secondary: oklch(0.25 0 0);
-  --secondary-foreground: oklch(0.97 0 0);
+  --secondary: #4a4458;
+  --secondary-foreground: #e8def8;
 
-  --muted: oklch(0.23 0 0);
-  --muted-foreground: oklch(0.68 0 0);
+  --muted: #2b2930;
+  --muted-foreground: #cac4d0;
 
-  --accent: oklch(0.27 0 0);
-  --accent-foreground: oklch(0.97 0 0);
+  --accent: #36343b;
+  --accent-foreground: #e6e1e5;
 
-  --destructive: oklch(0.62 0.21 25);
-  --destructive-foreground: oklch(0.98 0 0);
+  --destructive: #f2b8b5;
+  --destructive-foreground: #601410;
 
-  --border: oklch(0.28 0 0);
-  --input: oklch(0.3 0 0);
-  --ring: oklch(0.78 0.12 78);
+  --border: #49454f;
+  --input: #49454f;
+  --ring: #d0bcff;
+
+  /* Material 3 surface roles */
+  --surface-container-lowest: #0f0d13;
+  --surface-container-low: #1d1b20;
+  --surface-container: #211f26;
+  --surface-container-high: #2b2930;
+  --surface-container-highest: #36343b;
+  --surface-variant: #49454f;
+  --on-surface-variant: #cac4d0;
+  --outline: #938f99;
+  --outline-variant: #49454f;
+
+  --tertiary: #efb8c8;
+  --tertiary-foreground: #492532;
+  --tertiary-container: #633b48;
+  --tertiary-container-foreground: #ffd8e4;
+
+  --error: #f2b8b5;
+  --error-container: #8c1d18;
+  --error-container-foreground: #f9dedc;
 }
 
 @theme inline {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC",
+  --font-sans: Roboto, ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 
@@ -59,6 +79,25 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+
+  --color-surface-container-lowest: var(--surface-container-lowest);
+  --color-surface-container-low: var(--surface-container-low);
+  --color-surface-container: var(--surface-container);
+  --color-surface-container-high: var(--surface-container-high);
+  --color-surface-container-highest: var(--surface-container-highest);
+  --color-surface-variant: var(--surface-variant);
+  --color-on-surface-variant: var(--on-surface-variant);
+  --color-outline: var(--outline);
+  --color-outline-variant: var(--outline-variant);
+
+  --color-tertiary: var(--tertiary);
+  --color-tertiary-foreground: var(--tertiary-foreground);
+  --color-tertiary-container: var(--tertiary-container);
+  --color-tertiary-container-foreground: var(--tertiary-container-foreground);
+
+  --color-error: var(--error);
+  --color-error-container: var(--error-container);
+  --color-error-container-foreground: var(--error-container-foreground);
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -97,7 +136,7 @@
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: var(--border) transparent;
+    scrollbar-color: var(--outline-variant) transparent;
   }
 }
 

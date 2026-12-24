@@ -55,10 +55,14 @@ export const EmptyState: React.FC<{
   </div>
 );
 
-export const CardSkeleton: React.FC<{ count?: number }> = ({ count = 12 }) => (
-  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+export const CardSkeleton: React.FC<{ count?: number }> = ({ count = 8 }) => (
+  <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
     {Array.from({ length: count }, (_, i) => (
-      <Skeleton key={i} className="aspect-[2/3] rounded-lg" />
+      <div key={i} className="space-y-2.5">
+        <Skeleton className="aspect-video w-full rounded-xl" />
+        <Skeleton className="h-4 w-4/5 rounded-md" />
+        <Skeleton className="h-3 w-2/5 rounded-md" />
+      </div>
     ))}
   </div>
 );

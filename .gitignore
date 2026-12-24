@@ -16,3 +16,5 @@ package-lock.json
 pnpm-lock.yaml
 /.netlify/
 /REFFORAI/
+public/vendor/
+public/sw.min.js
