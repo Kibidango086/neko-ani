@@ -1,5 +1,5 @@
-import type { BangumiSubject } from './types';
-import { toHttpsUrl } from './video';
+import type { BangumiSubject } from './types.js';
+import { toHttpsUrl } from './video.js';
 
 export const WEEKDAYS = [
   { id: 1, label: '周一', en: 'Mon' },

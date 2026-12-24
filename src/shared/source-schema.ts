@@ -1,4 +1,4 @@
-import type { MediaSource, SearchConfig, SourceSubscription } from './types';
+import type { MediaSource, SearchConfig, SourceSubscription } from './types.js';
 
 export interface SourceParseResult {
   sources: MediaSource[];

@@ -1,5 +1,5 @@
 /** 视频地址 / 页面解析相关的纯函数（前端与 Serverless 共用）。 */
-import { compileRegex, extractRegexValue } from './regex';
+import { compileRegex, extractRegexValue } from './regex.js';
 
 export function cleanVideoUrl(input: string): string {
   if (!input) return '';

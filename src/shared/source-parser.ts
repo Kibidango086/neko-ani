@@ -1,6 +1,6 @@
-import type { SearchConfig, VideoEpisode, VideoSourceResult } from './types';
-import { selectStringList } from './jsonpath';
-import { compileRegex, findNamedGroupOrText } from './regex';
+import type { SearchConfig, VideoEpisode, VideoSourceResult } from './types.js';
+import { selectStringList } from './jsonpath.js';
+import { compileRegex, findNamedGroupOrText } from './regex.js';
 
 const MAX_SEARCH_RESULTS = 12;
 const DEFAULT_EPISODE_SORT_PATTERN = String.raw`第\s*(?<ep>.+)\s*[话集]`;

@@ -1,4 +1,4 @@
-import { createCancelledError, isAbortError } from './errors';
+import { createCancelledError, isAbortError } from './errors.js';
 
 export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
