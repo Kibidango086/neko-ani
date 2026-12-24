@@ -4,7 +4,7 @@
 
 一个结合 **Bangumi** 的简洁在线看番网站。灵感来自 [Animeko](https://github.com/open-ani/animeko)。
 
-产品形态仍然是纯网站：Vite + React 19 + **HeroUI v3** 前端、Vercel Serverless API、Tampermonkey 油猴脚本负责片源站点的 CORS 桥接、Browserless 负责动态播放页的视频地址解析。
+产品形态仍然是纯网站：Vite + React 19 + **Cult UI / shadcn-ui** 前端（Motion 动效）、Vercel Serverless API、Tampermonkey 油猴脚本负责片源站点的 CORS 桥接、Browserless 负责动态播放页的视频地址解析。
 
 ## ✨ 功能
 
@@ -17,6 +17,7 @@
 - **视频提取**：直连页面优先（含 macCMS `player_xxxx` 的 `encrypt=1/2` 本地解码），支持 `matchNestedUrl` 嵌套播放页、iframe / `<video>` / `<source>`、自定义 `matchVideoUrl`（含 `^...$` 锚定与命名分组 `v`）；失败时交给 Browserless 渲染、网络请求捕获与自动点击播放。
 - **在线播放**：HLS（hls.js，按需加载）与 MP4 原生播放；HLS 通过油猴桥接拉取 m3u8 / 分片，并按片源配置附带 Referer / User-Agent / Cookie；原生视频跨域失败时自动回退到油猴拉取 Blob 播放。
 - **片源诊断**：设置页可输入关键词，一键测试所有已配置片源的搜索结果与剧集解析，快速定位失效片源。
+- **响应式动效**：页面切换、Tab 方向滑动、星期/线路/筛选切换、卡片悬停揭示、进度数字滚动、可展开面板均由 Motion 驱动，并遵循系统 `prefers-reduced-motion` 设置；桌面侧栏与移动底栏自适应切换。
 - **自动同步进度**（可选）：打开剧集时自动把 Bangumi 进度更新到对应集数。
 - **设置**：Bangumi Token、Browserless Keys（多 Key 轮换）、片源 JSON 编辑/校验/导入导出、缓存管理。
 - **兼容迁移**：自动迁移旧版本的 `bangumi_token` / `source_json` / `browserless_endpoints`。
@@ -50,7 +51,9 @@ src/
   features/      页面
     home/ search/ details/ settings/ watch/
   components/    通用组件
-  styles/        Tailwind v4 + HeroUI 主题（紫色 accent 覆盖）
+    ui/             基于 shadcn/ui 与 Cult UI 的基础组件
+                    （DirectionAwareTabs / TextAnimate / RollingNumber / ShiftCard / Expandable 等）
+  styles/        Tailwind v4 + shadcn 主题令牌（中性暗色 + 单一琥珀强调色）
   userscript/    油猴脚本源码（构建为 neko-helper.user.js）
 api/
   _lib/          Serverless 公共逻辑（HTTP、Browserless、视频提取）
@@ -65,7 +68,8 @@ tests/          Vitest 单元测试
 ### 关键设计
 
 - **片源解析只写一份**：`src/shared/source-parser.ts`、`src/data/sources/json-api.ts` 同时被前端和测试使用；油猴脚本只负责通用 CORS 请求（`GM_xmlhttpRequest`），不再重复实现解析逻辑。
-- **UI 基于 HeroUI v3**：组件来自 `@heroui/react`（Button / Card / Tabs / Select / Switch / Alert / Chip / Input / TextArea / SearchField / ProgressBar / Skeleton / Spinner），样式入口 `@import "tailwindcss"; @import "@heroui/styles";`，无需 Provider，暗色主题通过 `<html class="dark" data-theme="dark">` 启用。
+- **UI 基于 Cult UI + shadcn/ui**：通过 shadcn 注册表引入 Cult UI 组件（DirectionAwareTabs、TextAnimate、RollingNumber、ShiftCard、Expandable），其余基础控件（Button / Input / Textarea / Label / Switch / Select / Progress / Spinner / Skeleton）为 shadcn 风格封装，动效统一使用 `motion/react`；`components.json` 已配置 `@cult-ui` 注册表，后续可直接用 `npx shadcn@latest add @cult-ui/{name}` 扩展。
+- **设计约束（Kill AI Slop）**：全站只使用一个琥珀色强调色；中性暗色背景与清晰的字号/留白层级；不使用蓝紫渐变、渐变文字、毛玻璃、发光圆点、emoji、徽章/药丸堆叠、同色图标砖、超大阴影或彩色左边框卡片；所有装饰性动效都可被 `prefers-reduced-motion` 关闭。
 - **数据请求链路**：Bangumi API 优先直连（支持 CORS），失败时回退到油猴 Bridge；片源站点抓取强制走 Bridge；视频解析走 `/api/extract-video`。
 - **缓存**：公共数据（番剧、搜索、日历、片源搜索、剧集）持久化到 localStorage（带 TTL）；含 Token 的收藏数据只放内存缓存。
 - **性能**：片源搜索并发 4、按片源流式更新；HLS 仅在播放时动态加载；页面路由懒加载；请求去重与 Abort 取消。

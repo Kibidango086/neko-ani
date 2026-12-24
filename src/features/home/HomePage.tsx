@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Card, Tabs } from '@heroui/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { CalendarDays, ListVideo, RefreshCw, Search, UserRound } from 'lucide-react';
 import { useSettings } from '@/core/settings';
 import { getCalendar, getMe, getUserCollections } from '@/data/bangumi/repository';
@@ -9,6 +9,11 @@ import { subjectTotalEpisodes, todayWeekdayId, WEEKDAYS } from '@/shared/bangumi
 import type { BangumiCalendarDay, BangumiCollection, CollectionType } from '@/shared/types';
 import { AnimeCard } from '@/components/AnimeCard';
 import { CardSkeleton, EmptyState, ErrorState } from '@/components/States';
+import { Button } from '@/components/ui/button';
+import { DirectionAwareTabs } from '@/components/ui/direction-aware-tabs';
+import { TextAnimate } from '@/components/ui/text-animate';
+import { gridItemVariants, gridVariants } from '@/lib/motion';
+import { cn } from '@/lib/utils';
 
 type HomeTab = 'calendar' | 'collection';
 type CollectionFilter = 'all' | CollectionType;
@@ -100,148 +105,203 @@ export const HomePage: React.FC = () => {
     return () => controller.abort();
   }, [tab, token, filter, colNonce]);
 
+  const calendarPanel = (
+    <section className="space-y-4" aria-label="放送日历">
+      <div className="flex gap-1 overflow-x-auto pb-1">
+        {WEEKDAYS.map((day) => {
+          const active = day.id === selectedDay;
+          return (
+            <button
+              key={day.id}
+              type="button"
+              aria-pressed={active}
+              aria-current={day.id === today ? 'date' : undefined}
+              onClick={() => setSelectedDay(day.id)}
+              className={cn(
+                'relative shrink-0 rounded-md px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
+                active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {active && (
+                <motion.span
+                  layoutId="weekday-active"
+                  className="absolute inset-0 rounded-md bg-secondary"
+                  transition={{ type: 'spring', bounce: 0.1, duration: 0.3 }}
+                />
+              )}
+              <span className="relative z-10">
+                {day.label}
+                <span className="ml-1.5 text-xs text-muted-foreground">{countByDay.get(day.id) ?? 0}</span>
+                {day.id === today && <span className="ml-1.5 text-xs text-muted-foreground">今天</span>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {calLoading ? (
+        <CardSkeleton count={12} />
+      ) : calError ? (
+        <ErrorState message={calError} onRetry={() => setCalNonce((n) => n + 1)} />
+      ) : dayItems.length === 0 ? (
+        <EmptyState
+          title="这一天没有放送"
+          description="换一天看看，或者稍后重试。"
+          icon={<CalendarDays className="size-6" />}
+        />
+      ) : (
+        <motion.div
+          key={selectedDay}
+          variants={gridVariants}
+          initial="hidden"
+          animate="show"
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
+        >
+          {dayItems.map((subject) => (
+            <motion.div key={subject.id} variants={gridItemVariants}>
+              <AnimeCard subject={subject} />
+            </motion.div>
+          ))}
+        </motion.div>
+      )}
+    </section>
+  );
+
+  const collectionPanel = !token ? (
+    <EmptyState
+      title="登录 Bangumi 后查看追番列表"
+      description="在设置中填入 Bangumi Access Token 即可同步收藏与观看进度。"
+      icon={<UserRound className="size-6" />}
+      action={<Button onClick={() => navigate('/settings')}>前往设置</Button>}
+    />
+  ) : (
+    <section className="space-y-4" aria-label="我的追番">
+      <div className="flex flex-wrap items-center gap-1">
+        {COLLECTION_FILTERS.map((item) => {
+          const active = filter === item.value;
+          return (
+            <button
+              key={String(item.value)}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setFilter(item.value)}
+              className={cn(
+                'relative rounded-md px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
+                active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {active && (
+                <motion.span
+                  layoutId="collection-filter-active"
+                  className="absolute inset-0 rounded-md bg-secondary"
+                  transition={{ type: 'spring', bounce: 0.1, duration: 0.3 }}
+                />
+              )}
+              <span className="relative z-10">{item.label}</span>
+            </button>
+          );
+        })}
+        <Button
+          size="sm"
+          variant="ghost"
+          className="ml-auto"
+          onClick={() => setColNonce((n) => n + 1)}
+        >
+          <RefreshCw aria-hidden />
+          刷新
+        </Button>
+      </div>
+
+      <AnimatePresence mode="wait" initial={false}>
+        {colLoading ? (
+          <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <CardSkeleton count={12} />
+          </motion.div>
+        ) : colError ? (
+          <motion.div key="error" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <ErrorState message={colError} onRetry={() => setColNonce((n) => n + 1)} />
+          </motion.div>
+        ) : collections.length === 0 ? (
+          <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <EmptyState
+              title="这里还没有番剧"
+              description="换一个分类看看，或者在番剧详情页加入收藏。"
+              icon={<ListVideo className="size-6" />}
+            />
+          </motion.div>
+        ) : (
+          <motion.div
+            key={`${filter}-${colNonce}`}
+            variants={gridVariants}
+            initial="hidden"
+            animate="show"
+            exit={{ opacity: 0 }}
+            className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
+          >
+            {collections.map((item) =>
+              item.subject ? (
+                <motion.div key={item.subject_id} variants={gridItemVariants}>
+                  <AnimeCard
+                    subject={item.subject}
+                    progress={{
+                      current: item.ep_status ?? 0,
+                      total: subjectTotalEpisodes(item.subject),
+                    }}
+                  />
+                </motion.div>
+              ) : null,
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </section>
+  );
+
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
+    <div className="mx-auto max-w-6xl space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-accent">Neko-Ani</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight md:text-4xl">
-            {tab === 'calendar' ? '新番日历' : '我的追番'}
-          </h1>
+          <TextAnimate
+            as="h1"
+            text="新番与追番"
+            className="text-2xl font-semibold tracking-tight md:text-3xl"
+          />
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            按星期查看 Bangumi 放送表，或浏览你在看的番剧。
+          </p>
         </div>
-        <Button variant="secondary" onPress={() => navigate('/search')}>
-          <Search size={16} aria-hidden />
+        <Button variant="outline" onClick={() => navigate('/search')}>
+          <Search aria-hidden />
           搜索番剧
         </Button>
       </header>
 
-      <Tabs
-        selectedKey={tab}
-        onSelectionChange={(key) => setTab(String(key) as HomeTab)}
-        className="w-full"
-      >
-        <Tabs.ListContainer>
-          <Tabs.List aria-label="首页分类">
-            <Tabs.Tab id="calendar">
-              <CalendarDays size={16} aria-hidden />
-              放送日历
-              <Tabs.Indicator />
-            </Tabs.Tab>
-            <Tabs.Tab id="collection">
-              <ListVideo size={16} aria-hidden />
-              我的追番
-              <Tabs.Indicator />
-            </Tabs.Tab>
-          </Tabs.List>
-        </Tabs.ListContainer>
-
-        <Tabs.Panel id="calendar" className="pt-5">
-          <Card className="gap-5 p-4 md:p-5">
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {WEEKDAYS.map((day) => {
-                const active = day.id === selectedDay;
-                return (
-                  <Button
-                    key={day.id}
-                    size="sm"
-                    variant={active ? 'primary' : 'secondary'}
-                    onPress={() => setSelectedDay(day.id)}
-                    className="shrink-0"
-                  >
-                    {day.label}
-                    <span className="opacity-65">{countByDay.get(day.id) ?? 0}</span>
-                    {day.id === today && <span className="ml-0.5 inline-block h-1.5 w-1.5 rounded-full bg-current" />}
-                  </Button>
-                );
-              })}
-            </div>
-
-            {calLoading ? (
-              <CardSkeleton count={12} />
-            ) : calError ? (
-              <ErrorState message={calError} onRetry={() => setCalNonce((n) => n + 1)} />
-            ) : dayItems.length === 0 ? (
-              <EmptyState
-                title="这一天没有放送"
-                description="换一天看看，或者稍后重试。"
-                icon={<CalendarDays size={24} aria-hidden />}
-              />
-            ) : (
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-                {dayItems.map((subject) => (
-                  <AnimeCard key={subject.id} subject={subject} />
-                ))}
-              </div>
-            )}
-          </Card>
-        </Tabs.Panel>
-
-        <Tabs.Panel id="collection" className="pt-5">
-          {!token ? (
-            <EmptyState
-              title="登录 Bangumi 后查看追番列表"
-              description="在设置中填入 Bangumi Access Token 即可同步收藏与观看进度。"
-              icon={<UserRound size={24} aria-hidden />}
-              action={
-                <Button variant="primary" onPress={() => navigate('/settings')}>
-                  前往设置
-                </Button>
-              }
-            />
-          ) : (
-            <Card className="gap-5 p-4 md:p-5">
-              <div className="flex flex-wrap items-center gap-2">
-                {COLLECTION_FILTERS.map((item) => (
-                  <Button
-                    key={String(item.value)}
-                    size="sm"
-                    variant={filter === item.value ? 'primary' : 'tertiary'}
-                    onPress={() => setFilter(item.value)}
-                  >
-                    {item.label}
-                  </Button>
-                ))}
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="ml-auto"
-                  onPress={() => setColNonce((n) => n + 1)}
-                >
-                  <RefreshCw size={14} aria-hidden />
-                  刷新
-                </Button>
-              </div>
-
-              {colLoading ? (
-                <CardSkeleton count={12} />
-              ) : colError ? (
-                <ErrorState message={colError} onRetry={() => setColNonce((n) => n + 1)} />
-              ) : collections.length === 0 ? (
-                <EmptyState
-                  title="这里还没有番剧"
-                  description="换一个分类看看，或者在番剧详情页加入收藏。"
-                  icon={<ListVideo size={24} aria-hidden />}
-                />
-              ) : (
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-                  {collections.map((item) =>
-                    item.subject ? (
-                      <AnimeCard
-                        key={item.subject_id}
-                        subject={item.subject}
-                        progress={{
-                          current: item.ep_status ?? 0,
-                          total: subjectTotalEpisodes(item.subject),
-                        }}
-                      />
-                    ) : null,
-                  )}
-                </div>
-              )}
-            </Card>
-          )}
-        </Tabs.Panel>
-      </Tabs>
+      <DirectionAwareTabs
+        value={tab}
+        onValueChange={(id) => setTab(id as HomeTab)}
+        tabs={[
+          {
+            id: 'calendar',
+            label: (
+              <>
+                <CalendarDays className="size-4" aria-hidden />
+                放送日历
+              </>
+            ),
+            content: calendarPanel,
+          },
+          {
+            id: 'collection',
+            label: (
+              <>
+                <ListVideo className="size-4" aria-hidden />
+                我的追番
+              </>
+            ),
+            content: collectionPanel,
+          },
+        ]}
+      />
     </div>
   );
 };

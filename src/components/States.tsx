@@ -1,13 +1,16 @@
 import React from 'react';
-import { Alert, Button, Card, Skeleton, Spinner } from '@heroui/react';
 import { AlertTriangle, Inbox } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Spinner } from '@/components/ui/spinner';
+import { cn } from '@/lib/utils';
 
 export const LoadingState: React.FC<{ label?: string; className?: string }> = ({
   label = '加载中...',
-  className = '',
+  className,
 }) => (
-  <div className={`flex flex-col items-center justify-center gap-3 py-16 text-muted ${className}`}>
-    <Spinner size="lg" color="accent" />
+  <div className={cn('flex flex-col items-center justify-center gap-3 py-16 text-muted-foreground', className)}>
+    <Spinner className="size-6" />
     <p className="text-sm">{label}</p>
   </div>
 );
@@ -17,21 +20,22 @@ export const ErrorState: React.FC<{
   onRetry?: () => void;
   retryLabel?: string;
   className?: string;
-}> = ({ message, onRetry, retryLabel = '重试', className = '' }) => (
-  <Alert status="danger" className={className}>
-    <Alert.Indicator>
-      <AlertTriangle size={18} aria-hidden />
-    </Alert.Indicator>
-    <Alert.Content>
-      <Alert.Title>出错了</Alert.Title>
-      <Alert.Description>{message}</Alert.Description>
-    </Alert.Content>
+}> = ({ message, onRetry, retryLabel = '重试', className }) => (
+  <div
+    role="alert"
+    className={cn(
+      'flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4',
+      className,
+    )}
+  >
+    <AlertTriangle className="size-4 shrink-0 text-destructive" aria-hidden />
+    <p className="min-w-0 flex-1 text-sm text-muted-foreground">{message}</p>
     {onRetry && (
-      <Button size="sm" variant="danger" onPress={onRetry}>
+      <Button size="sm" variant="outline" onClick={onRetry}>
         {retryLabel}
       </Button>
     )}
-  </Alert>
+  </div>
 );
 
 export const EmptyState: React.FC<{
@@ -40,23 +44,21 @@ export const EmptyState: React.FC<{
   icon?: React.ReactNode;
   action?: React.ReactNode;
   className?: string;
-}> = ({ title, description, icon, action, className = '' }) => (
-  <Card className={`items-center gap-3 py-12 text-center ${className}`}>
-    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-default text-muted">
-      {icon ?? <Inbox size={24} aria-hidden />}
+}> = ({ title, description, icon, action, className }) => (
+  <div className={cn('flex flex-col items-center justify-center gap-2 py-14 text-center', className)}>
+    <div className="text-muted-foreground" aria-hidden>
+      {icon ?? <Inbox className="size-6" />}
     </div>
-    <Card.Header className="items-center gap-1.5">
-      <Card.Title>{title}</Card.Title>
-      {description && <Card.Description>{description}</Card.Description>}
-    </Card.Header>
-    {action && <Card.Footer className="justify-center">{action}</Card.Footer>}
-  </Card>
+    <h3 className="text-base font-medium">{title}</h3>
+    {description && <p className="max-w-md text-sm text-muted-foreground">{description}</p>}
+    {action && <div className="mt-2">{action}</div>}
+  </div>
 );
 
 export const CardSkeleton: React.FC<{ count?: number }> = ({ count = 12 }) => (
-  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
     {Array.from({ length: count }, (_, i) => (
-      <Skeleton key={i} className="aspect-[2/3] rounded-3xl" />
+      <Skeleton key={i} className="aspect-[2/3] rounded-lg" />
     ))}
   </div>
 );

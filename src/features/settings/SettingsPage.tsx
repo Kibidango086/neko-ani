@@ -1,19 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Alert,
-  Button,
-  Card,
-  Chip,
-  Description,
-  Input,
-  Label,
-  Spinner,
-  Switch,
-  TextArea,
-} from '@heroui/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
   Download,
   Eye,
   EyeOff,
@@ -21,7 +11,6 @@ import {
   Plus,
   RefreshCw,
   Save,
-  Server,
   ShieldCheck,
   Trash2,
   Upload,
@@ -36,6 +25,14 @@ import { mapLimitSettled } from '@/shared/async';
 import { toErrorMessage } from '@/shared/errors';
 import { clearRepositoryCaches } from '@/data/bangumi/repository';
 import { clearSourceCaches, getEpisodes, searchSource } from '@/data/sources/service';
+import { Button } from '@/components/ui/button';
+import { Expandable, ExpandableContent } from '@/components/ui/expandable';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
+import { TextAnimate } from '@/components/ui/text-animate';
 
 interface DiagItem {
   name: string;
@@ -57,22 +54,22 @@ function formatBytes(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
 }
 
-const SettingsSection: React.FC<{
+const Section: React.FC<{
   title: string;
   description?: string;
   actions?: React.ReactNode;
   children: React.ReactNode;
 }> = ({ title, description, actions, children }) => (
-  <Card className="gap-4 p-5">
-    <Card.Header className="flex flex-wrap items-start justify-between gap-3">
-      <div className="space-y-1">
-        <Card.Title>{title}</Card.Title>
-        {description && <Card.Description>{description}</Card.Description>}
+  <section className="space-y-4 border-t border-border pt-6">
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 className="text-base font-semibold">{title}</h2>
+        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-    </Card.Header>
-    <Card.Content className="gap-4">{children}</Card.Content>
-  </Card>
+    </div>
+    {children}
+  </section>
 );
 
 export const SettingsPage: React.FC = () => {
@@ -87,6 +84,7 @@ export const SettingsPage: React.FC = () => {
   const [localAutoSync, setLocalAutoSync] = useState(settings.autoSyncProgress);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [cacheStats, setCacheStats] = useState(() => persistentCache.stats());
+  const [diagOpen, setDiagOpen] = useState(false);
   const [diagKeyword, setDiagKeyword] = useState('');
   const [diagRunning, setDiagRunning] = useState(false);
   const [diagItems, setDiagItems] = useState<DiagItem[]>([]);
@@ -251,85 +249,99 @@ export const SettingsPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 pb-6">
-      <header className="space-y-1">
-        <p className="text-xs font-medium uppercase tracking-[0.2em] text-accent">Preferences</p>
-        <h1 className="text-3xl font-bold tracking-tight md:text-4xl">设置</h1>
+      <header>
+        <TextAnimate
+          as="h1"
+          text="设置"
+          className="text-2xl font-semibold tracking-tight md:text-3xl"
+        />
+        <p className="mt-1.5 text-sm text-muted-foreground">
+          配置 Bangumi、Browserless 与片源订阅。所有密钥仅保存在本机浏览器。
+        </p>
       </header>
 
       {/* 油猴脚本状态 */}
-      <Alert status={userscriptReady ? 'success' : 'warning'}>
-        <Alert.Indicator>
-          {userscriptReady ? <ShieldCheck size={18} aria-hidden /> : <AlertTriangle size={18} aria-hidden />}
-        </Alert.Indicator>
-        <Alert.Content>
-          <Alert.Title>{userscriptReady ? '油猴脚本已就绪' : '油猴脚本未就绪'}</Alert.Title>
-          <Alert.Description>
-            {userscriptReady
-              ? `当前版本 v${version}，全部功能可用`
-              : userscriptStatus === 'outdated'
-                ? `当前 v${version ?? '未知'}，需要 v${requiredVersion}+`
-                : `需要安装 v${requiredVersion}+（Tampermonkey）`}
-          </Alert.Description>
-        </Alert.Content>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4">
+        <div className="flex items-start gap-2.5">
+          {userscriptReady ? (
+            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+          ) : (
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
+          )}
+          <div>
+            <p className="text-sm font-medium">
+              {userscriptReady ? '油猴脚本已就绪' : '油猴脚本未就绪'}
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {userscriptReady
+                ? `当前版本 v${version}，全部功能可用`
+                : userscriptStatus === 'outdated'
+                  ? `当前 v${version ?? '未知'}，需要 v${requiredVersion}+`
+                  : `需要安装 v${requiredVersion}+（Tampermonkey）`}
+            </p>
+          </div>
+        </div>
         {!userscriptReady && (
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="secondary" onPress={handleInstallUserscript}>
+            <Button size="sm" variant="outline" onClick={handleInstallUserscript}>
               安装 / 更新
             </Button>
-            <Button size="sm" variant="secondary" onPress={check}>
-              <RefreshCw size={12} aria-hidden />
+            <Button size="sm" variant="ghost" onClick={check}>
+              <RefreshCw aria-hidden />
               重新检测
             </Button>
           </div>
         )}
-      </Alert>
+      </div>
 
       {/* Bangumi Token */}
-      <SettingsSection
+      <Section
         title="Bangumi Access Token"
         description="用于同步收藏与观看进度，仅保存在本机浏览器。"
       >
-        <div className="flex items-end gap-2">
-          <Input
-            type={showToken ? 'text' : 'password'}
-            value={localToken}
-            onChange={(event) => setLocalToken(event.target.value)}
-            placeholder="粘贴你的 Access Token..."
-            autoComplete="off"
-            spellCheck={false}
-            variant="secondary"
-            className="flex-1"
-            aria-label="Bangumi Access Token"
-          />
-          <Button
-            isIconOnly
-            variant="secondary"
-            aria-label={showToken ? '隐藏 Token' : '显示 Token'}
-            onPress={() => setShowToken((v) => !v)}
-          >
-            {showToken ? <EyeOff size={17} aria-hidden /> : <Eye size={17} aria-hidden />}
-          </Button>
+        <div className="space-y-2">
+          <Label htmlFor="bangumi-token">Access Token</Label>
+          <div className="flex items-center gap-2">
+            <Input
+              id="bangumi-token"
+              type={showToken ? 'text' : 'password'}
+              value={localToken}
+              onChange={(event) => setLocalToken(event.target.value)}
+              placeholder="粘贴你的 Access Token..."
+              autoComplete="off"
+              spellCheck={false}
+              className="h-10 flex-1"
+            />
+            <Button
+              size="icon"
+              variant="outline"
+              aria-label={showToken ? '隐藏 Token' : '显示 Token'}
+              onClick={() => setShowToken((v) => !v)}
+            >
+              {showToken ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            前往{' '}
+            <a
+              href="https://next.bgm.tv/demo/access-token"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-primary hover:underline"
+            >
+              next.bgm.tv/demo/access-token <ExternalLink className="size-3" aria-hidden />
+            </a>{' '}
+            生成 Token
+          </p>
         </div>
-        <p className="text-xs text-muted">
-          前往{' '}
-          <a
-            href="https://next.bgm.tv/demo/access-token"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-accent hover:underline"
-          >
-            next.bgm.tv/demo/access-token <ExternalLink size={11} aria-hidden />
-          </a>{' '}
-          生成 Token
-        </p>
-      </SettingsSection>
+      </Section>
 
       {/* Browserless Keys */}
-      <SettingsSection
+      <Section
         title="Browserless API Keys"
         description="视频解析需要 Browserless，可添加多个 Key 自动轮换。也可以在服务端设置 BROWSERLESS_URL 作为默认值。"
       >
-        <div className="flex items-end gap-2">
+        <div className="flex items-center gap-2">
           <Input
             value={newKey}
             onChange={(event) => setNewKey(event.target.value)}
@@ -342,81 +354,72 @@ export const SettingsPage: React.FC = () => {
             placeholder="输入 Browserless API Key..."
             autoComplete="off"
             spellCheck={false}
-            variant="secondary"
-            className="flex-1"
             aria-label="新的 Browserless API Key"
+            className="h-10 flex-1"
           />
-          <Button isIconOnly variant="primary" aria-label="添加 Key" onPress={addKey}>
-            <Plus size={18} aria-hidden />
+          <Button size="icon" aria-label="添加 Key" onClick={addKey}>
+            <Plus aria-hidden />
           </Button>
         </div>
 
         {localKeys.length > 0 ? (
-          <ul className="space-y-2">
+          <ul className="divide-y divide-border rounded-lg border border-border">
             {localKeys.map((key, index) => (
-              <li
-                key={`${key}-${index}`}
-                className="flex items-center justify-between gap-2 rounded-xl bg-surface-secondary px-3 py-2.5"
-              >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
-                    <Server size={15} aria-hidden />
-                  </span>
-                  <span className="truncate font-mono text-xs" title={key}>
-                    {maskKey(key)}
-                  </span>
-                </div>
+              <li key={`${key}-${index}`} className="flex items-center justify-between gap-2 px-3 py-2">
+                <span className="min-w-0 truncate font-mono text-xs" title={key}>
+                  {maskKey(key)}
+                </span>
                 <Button
-                  isIconOnly
-                  size="sm"
-                  variant="danger-soft"
+                  size="icon-sm"
+                  variant="ghost"
                   aria-label="删除 Key"
-                  onPress={() => removeKey(index)}
+                  className="text-muted-foreground hover:text-destructive"
+                  onClick={() => removeKey(index)}
                 >
-                  <Trash2 size={15} aria-hidden />
+                  <Trash2 aria-hidden />
                 </Button>
               </li>
             ))}
           </ul>
         ) : (
-          <div className="rounded-xl border border-dashed border-border px-3 py-4 text-center text-xs text-muted">
+          <p className="rounded-lg border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
             尚未添加 Key
-          </div>
+          </p>
         )}
 
-        <p className="text-xs text-muted">
+        <p className="text-xs text-muted-foreground">
           <a
             href="https://browserless.io"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-accent hover:underline"
+            className="inline-flex items-center gap-1 text-primary hover:underline"
           >
-            browserless.io <ExternalLink size={11} aria-hidden />
+            browserless.io <ExternalLink className="size-3" aria-hidden />
           </a>{' '}
           · 未填写时使用服务端默认配置
         </p>
-      </SettingsSection>
+      </Section>
 
       {/* 片源配置 */}
-      <SettingsSection
+      <Section
         title="片源配置（JSON）"
         description="支持 Animeko 订阅格式、导出的单个数据源，或数据源数组。"
         actions={
           <>
-            <Button size="sm" variant="tertiary" onPress={handleFormatJson}>
-              <Wand2 size={13} aria-hidden />
+            <Button size="sm" variant="outline" onClick={handleFormatJson}>
+              <Wand2 aria-hidden />
               格式化
             </Button>
-            <Button size="sm" variant="tertiary" onPress={() => fileInputRef.current?.click()}>
-              <Upload size={13} aria-hidden />
+            <Button size="sm" variant="outline" onClick={() => fileInputRef.current?.click()}>
+              <Upload aria-hidden />
               导入
             </Button>
-            <Button size="sm" variant="tertiary" onPress={handleExportJson}>
-              <Download size={13} aria-hidden />
+            <Button size="sm" variant="outline" onClick={handleExportJson}>
+              <Download aria-hidden />
               导出
             </Button>
-            <Button size="sm" variant="danger-soft" onPress={handleClearSources}>
-              <Trash2 size={13} aria-hidden />
+            <Button size="sm" variant="ghost" onClick={handleClearSources}>
+              <Trash2 aria-hidden />
               清空
             </Button>
             <input
@@ -429,206 +432,226 @@ export const SettingsPage: React.FC = () => {
           </>
         }
       >
-        <TextArea
+        <Textarea
           value={localSourcesJson}
           onChange={(event) => setLocalSourcesJson(event.target.value)}
           aria-label="片源配置 JSON"
           spellCheck={false}
-          variant="secondary"
           className="min-h-72 w-full font-mono text-xs leading-relaxed"
           placeholder='{"exportedMediaSourceDataList":{"mediaSources":[]}}'
         />
 
-        <div className="space-y-3 rounded-xl bg-surface-secondary p-4 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-muted">
-              有效片源：<span className="font-medium text-foreground">{parsed.sources.length}</span> 个
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-muted-foreground">
+              有效片源：<span className="text-foreground">{parsed.sources.length}</span> 个
             </span>
-            <Chip size="sm" variant="soft" color={parsed.errors.length === 0 ? 'success' : 'danger'}>
-              {parsed.errors.length === 0 ? '配置有效' : `${parsed.errors.length} 个问题`}
-            </Chip>
+            <span
+              className={`inline-flex items-center gap-1.5 ${
+                parsed.errors.length === 0 ? 'text-primary' : 'text-destructive'
+              }`}
+            >
+              {parsed.errors.length === 0 ? (
+                <>
+                  <CheckCircle2 className="size-3.5" aria-hidden />
+                  配置有效
+                </>
+              ) : (
+                <>
+                  <AlertTriangle className="size-3.5" aria-hidden />
+                  {parsed.errors.length} 个问题
+                </>
+              )}
+            </span>
           </div>
 
           {parsed.sources.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
+            <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
               {parsed.sources.map((source) => (
-                <Chip key={source.arguments.name} size="sm" variant="soft">
+                <li key={source.arguments.name}>
                   {source.arguments.name}
-                  <span className="opacity-55">T{source.arguments.tier ?? 100}</span>
-                </Chip>
+                  <span className="ml-1 opacity-70">T{source.arguments.tier ?? 100}</span>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
 
           {parsed.errors.length > 0 && (
-            <Alert status="danger">
-              <Alert.Indicator />
-              <Alert.Content>
-                <Alert.Title>配置问题</Alert.Title>
-                <Alert.Description>
-                  <ul className="list-inside list-disc space-y-1">
-                    {parsed.errors.slice(0, 8).map((error, index) => (
-                      <li key={index}>{error}</li>
-                    ))}
-                    {parsed.errors.length > 8 && <li>还有 {parsed.errors.length - 8} 个问题...</li>}
-                  </ul>
-                </Alert.Description>
-              </Alert.Content>
-            </Alert>
+            <ul className="space-y-1 text-xs text-destructive">
+              {parsed.errors.slice(0, 8).map((error, index) => (
+                <li key={index} className="flex items-start gap-1.5">
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                  <span>{error}</span>
+                </li>
+              ))}
+              {parsed.errors.length > 8 && <li>还有 {parsed.errors.length - 8} 个问题...</li>}
+            </ul>
           )}
 
           {parsed.warnings.length > 0 && (
-            <Alert status="warning">
-              <Alert.Indicator />
-              <Alert.Content>
-                <Alert.Description>
-                  <ul className="list-inside list-disc space-y-1">
-                    {parsed.warnings.slice(0, 6).map((warning, index) => (
-                      <li key={index}>{warning}</li>
-                    ))}
-                  </ul>
-                </Alert.Description>
-              </Alert.Content>
-            </Alert>
+            <ul className="space-y-1 text-xs text-muted-foreground">
+              {parsed.warnings.slice(0, 6).map((warning, index) => (
+                <li key={index} className="flex items-start gap-1.5">
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                  <span>{warning}</span>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
 
-        <p className="text-xs leading-relaxed text-muted">
+        <p className="text-xs leading-relaxed text-muted-foreground">
           参考{' '}
           <a
             href="https://github.com/open-ani/animeko"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-accent hover:underline"
+            className="inline-flex items-center gap-1 text-primary hover:underline"
           >
-            github.com/open-ani/animeko <ExternalLink size={11} aria-hidden />
+            github.com/open-ani/animeko <ExternalLink className="size-3" aria-hidden />
           </a>
         </p>
-      </SettingsSection>
+      </Section>
 
       {/* 片源诊断 */}
-      <SettingsSection
-        title="片源诊断"
-        description="用一个关键词测试当前配置的每个片源，检查搜索与剧集解析是否正常。"
-      >
-        <div className="flex items-end gap-2">
-          <Input
-            value={diagKeyword}
-            onChange={(event) => setDiagKeyword(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                void handleDiagnose();
-              }
-            }}
-            placeholder="输入测试关键词，例如：芙莉莲"
-            variant="secondary"
-            className="flex-1"
-            aria-label="片源测试关键词"
-          />
-          <Button variant="primary" isPending={diagRunning} onPress={() => void handleDiagnose()}>
-            {({ isPending }) => (
-              <>
-                {isPending && <Spinner size="sm" color="current" />}
-                测试
-              </>
-            )}
-          </Button>
-        </div>
+      <Expandable expanded={diagOpen} onToggle={() => setDiagOpen((v) => !v)}>
+        <div className="space-y-4 border-t border-border pt-6">
+          <button
+            type="button"
+            aria-expanded={diagOpen}
+            onClick={() => setDiagOpen((v) => !v)}
+            className="flex w-full items-start justify-between gap-4 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+          >
+            <span>
+              <span className="block text-base font-semibold">片源诊断</span>
+              <span className="mt-1 block text-sm text-muted-foreground">
+                用一个关键词测试当前配置的每个片源，检查搜索与剧集解析是否正常。
+              </span>
+            </span>
+            <motion.span
+              animate={{ rotate: diagOpen ? 180 : 0 }}
+              transition={{ duration: 0.2 }}
+              className="mt-0.5 shrink-0"
+            >
+              <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
+            </motion.span>
+          </button>
 
-        {diagItems.length > 0 && (
-          <ul className="space-y-2">
-            {diagItems.map((item) => (
-              <li
-                key={item.name}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-secondary px-3 py-2.5 text-xs"
-              >
-                <span className="font-medium">{item.name}</span>
-                <span className="flex flex-wrap items-center gap-2 text-muted">
-                  {item.status === 'pending' && (
-                    <>
-                      <Spinner size="sm" color="accent" />
-                      测试中...
-                    </>
-                  )}
-                  {item.status === 'error' && <span className="text-danger">{item.error}</span>}
-                  {item.status === 'ok' && (
-                    <>
-                      <Chip
-                        size="sm"
-                        variant="soft"
-                        color={item.resultCount ? 'success' : 'warning'}
-                      >
-                        {item.resultCount} 条搜索结果
-                      </Chip>
-                      {item.episodeCount !== undefined && (
-                        <Chip
-                          size="sm"
-                          variant="soft"
-                          color={item.episodeCount > 0 ? 'success' : 'danger'}
-                        >
-                          {item.episodeCount} 集
-                        </Chip>
-                      )}
-                      {item.sampleTitle && (
-                        <span className="max-w-48 truncate" title={item.sampleTitle}>
-                          {item.sampleTitle}
-                        </span>
-                      )}
-                    </>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </SettingsSection>
+          <ExpandableContent>
+            <div className="space-y-3 pt-1">
+              <div className="flex items-center gap-2">
+                <Input
+                  value={diagKeyword}
+                  onChange={(event) => setDiagKeyword(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      void handleDiagnose();
+                    }
+                  }}
+                  placeholder="输入测试关键词，例如：芙莉莲"
+                  aria-label="片源测试关键词"
+                  className="h-10 flex-1"
+                />
+                <Button disabled={diagRunning} onClick={() => void handleDiagnose()}>
+                  {diagRunning && <Spinner className="size-4" />}
+                  测试
+                </Button>
+              </div>
+
+              {diagItems.length > 0 && (
+                <ul className="divide-y divide-border rounded-lg border border-border">
+                  {diagItems.map((item) => (
+                    <li
+                      key={item.name}
+                      className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-xs"
+                    >
+                      <span className="font-medium">{item.name}</span>
+                      <span className="flex min-w-0 flex-wrap items-center gap-2 text-muted-foreground">
+                        {item.status === 'pending' && (
+                          <>
+                            <Spinner className="size-3" />
+                            测试中...
+                          </>
+                        )}
+                        {item.status === 'error' && (
+                          <span className="text-destructive">{item.error}</span>
+                        )}
+                        {item.status === 'ok' && (
+                          <>
+                            <span>
+                              {item.resultCount} 条结果
+                              {item.episodeCount !== undefined ? ` · ${item.episodeCount} 集` : ''}
+                            </span>
+                            {item.sampleTitle && (
+                              <span className="max-w-48 truncate" title={item.sampleTitle}>
+                                {item.sampleTitle}
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </ExpandableContent>
+        </div>
+      </Expandable>
 
       {/* 播放与缓存 */}
-      <SettingsSection title="播放与缓存">
-        <Switch isSelected={localAutoSync} onChange={setLocalAutoSync}>
-          <Switch.Content>
-            <Switch.Control>
-              <Switch.Thumb />
-            </Switch.Control>
-            <Label>播放时自动同步进度</Label>
-            <Description>打开剧集后自动更新 Bangumi 看到第几集（需要 Token）</Description>
-          </Switch.Content>
-        </Switch>
+      <Section title="播放与缓存">
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-1">
+            <Label htmlFor="auto-sync">播放时自动同步进度</Label>
+            <p className="text-xs text-muted-foreground">
+              打开剧集后自动更新 Bangumi 看到第几集（需要 Token）
+            </p>
+          </div>
+          <Switch id="auto-sync" checked={localAutoSync} onCheckedChange={setLocalAutoSync} />
+        </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-secondary p-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
           <div>
             <p className="text-sm font-medium">本地缓存</p>
-            <p className="mt-0.5 text-xs text-muted">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               {cacheStats.entries} 项 · {formatBytes(cacheStats.bytes)}
             </p>
           </div>
-          <Button size="sm" variant="secondary" onPress={handleClearCache}>
-            <Trash2 size={13} aria-hidden />
+          <Button size="sm" variant="outline" onClick={handleClearCache}>
+            <Trash2 aria-hidden />
             清除缓存
           </Button>
         </div>
-      </SettingsSection>
+      </Section>
 
       {/* 保存栏 */}
-      <div className="sticky bottom-20 z-30 md:bottom-4">
-        <div className="flex flex-col items-center gap-3 rounded-3xl bg-background/85 p-3 shadow-2xl ring-1 ring-border backdrop-blur-xl md:flex-row md:justify-end">
-          {message && (
-            <Alert status={message.type === 'success' ? 'success' : 'danger'} className="w-full py-2 md:w-auto">
-              <Alert.Indicator>
+      <div className="sticky bottom-16 z-30 border-t border-border bg-background py-3 md:bottom-0">
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <AnimatePresence initial={false}>
+            {message && (
+              <motion.p
+                key={message.text}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.18 }}
+                className={`inline-flex items-center gap-1.5 text-xs ${
+                  message.type === 'success' ? 'text-primary' : 'text-destructive'
+                }`}
+              >
                 {message.type === 'success' ? (
-                  <CheckCircle2 size={15} aria-hidden />
+                  <CheckCircle2 className="size-3.5" aria-hidden />
                 ) : (
-                  <AlertTriangle size={15} aria-hidden />
+                  <AlertTriangle className="size-3.5" aria-hidden />
                 )}
-              </Alert.Indicator>
-              <Alert.Content>
-                <Alert.Description>{message.text}</Alert.Description>
-              </Alert.Content>
-            </Alert>
-          )}
-          <Button variant="primary" onPress={handleSave} className="w-full md:w-auto">
-            <Save size={17} aria-hidden />
+                {message.text}
+              </motion.p>
+            )}
+          </AnimatePresence>
+          <Button onClick={handleSave}>
+            <Save aria-hidden />
             保存设置
           </Button>
         </div>

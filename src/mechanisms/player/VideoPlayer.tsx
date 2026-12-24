@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
-import { Button, Spinner } from '@heroui/react';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import type Hls from 'hls.js';
 import { getBridge, httpRequest, responseToBuffer, waitForBridge } from '@/core/bridge';
 import { detectStreamType } from '@/shared/video';
@@ -203,7 +204,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ src, headers, autoPlay
 
       {(blobLoading || (!ready && !playerError)) && (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/45">
-          <Spinner size="lg" color="accent" />
+          <Spinner className="size-7 text-white" />
           {blobLoading && (
             <p className="text-xs text-white">正在通过油猴脚本加载视频...</p>
           )}
@@ -211,12 +212,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ src, headers, autoPlay
       )}
 
       {playerError && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center bg-surface/95 p-6 text-center">
-          <div className="max-w-sm space-y-4">
-            <AlertTriangle className="mx-auto text-error" size={40} aria-hidden />
-            <p className="text-sm font-medium text-error">{playerError}</p>
-            <Button variant="primary" size="sm" onPress={() => setRetryNonce((n) => n + 1)}>
-              <RotateCcw size={15} aria-hidden />
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-card p-6 text-center">
+          <div className="max-w-sm space-y-3">
+            <AlertTriangle className="mx-auto size-6 text-destructive" aria-hidden />
+            <p className="text-sm text-muted-foreground">{playerError}</p>
+            <Button size="sm" onClick={() => setRetryNonce((n) => n + 1)}>
+              <RotateCcw aria-hidden />
               重新加载
             </Button>
           </div>

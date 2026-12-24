@@ -1,20 +1,20 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Alert,
-  Button,
-  Card,
-  Chip,
-  Label,
-  ListBox,
-  ProgressBar,
-  Select,
-  Spinner,
-} from '@heroui/react';
 import { CheckCircle2, Minus, Plus, Star } from 'lucide-react';
 import type { BangumiSubject, CollectionType } from '@/shared/types';
 import { COLLECTION_TYPE_LABELS } from '@/shared/types';
 import { subjectTotalEpisodes } from '@/shared/bangumi';
+import { Button } from '@/components/ui/button';
+import { Progress } from '@/components/ui/progress';
+import { RollingNumber } from '@/components/ui/rolling-number';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Spinner } from '@/components/ui/spinner';
 import type { WatchController } from './useWatchStatus';
 
 const COLLECTION_TYPES: CollectionType[] = [1, 2, 3, 4, 5];
@@ -31,17 +31,17 @@ export const WatchStatus: React.FC<WatchStatusProps> = ({ subject, watch }) => {
 
   if (!watch.hasToken) {
     return (
-      <Card className="flex-row flex-wrap items-center justify-between gap-3 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4">
         <div>
           <p className="text-sm font-medium">同步 Bangumi 追番进度</p>
-          <p className="mt-0.5 text-xs text-muted">
+          <p className="mt-1 text-xs text-muted-foreground">
             在设置中填入 Access Token 后即可记录看到第几集。
           </p>
         </div>
-        <Button size="sm" variant="secondary" onPress={() => navigate('/settings')}>
+        <Button size="sm" variant="outline" onClick={() => navigate('/settings')}>
           去设置
         </Button>
-      </Card>
+      </div>
     );
   }
 
@@ -62,23 +62,23 @@ export const WatchStatus: React.FC<WatchStatusProps> = ({ subject, watch }) => {
     }
   };
 
-  const handleTypeChange = (value: React.Key | null) => {
-    if (value == null) return;
+  const handleTypeChange = (value: string) => {
+    if (value === 'none') return;
     const type = Number(value) as CollectionType;
     if (!COLLECTION_TYPES.includes(type)) return;
     void runAction(() => watch.setType(type));
   };
 
   return (
-    <Card className="gap-4 p-4">
+    <section className="space-y-4 rounded-lg border border-border p-4" aria-label="Bangumi 追番进度">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           {state.loading ? (
-            <Spinner size="sm" color="accent" />
+            <Spinner className="size-4 text-muted-foreground" />
           ) : collection ? (
-            <CheckCircle2 className="text-accent" size={18} aria-hidden />
+            <CheckCircle2 className="size-4 text-primary" aria-hidden />
           ) : (
-            <Star className="text-muted" size={18} aria-hidden />
+            <Star className="size-4 text-muted-foreground" aria-hidden />
           )}
           <span className="text-sm font-medium">
             {state.loading
@@ -90,46 +90,35 @@ export const WatchStatus: React.FC<WatchStatusProps> = ({ subject, watch }) => {
         </div>
 
         <Select
-          className="w-32"
-          placeholder="未收藏"
-          value={collection?.type ?? null}
-          onChange={handleTypeChange}
-          isDisabled={busy || state.loading}
+          value={collection ? String(collection.type) : 'none'}
+          onValueChange={handleTypeChange}
+          disabled={busy || state.loading}
         >
-          <Label className="sr-only">收藏状态</Label>
-          <Select.Trigger>
-            <Select.Value />
-            <Select.Indicator />
-          </Select.Trigger>
-          <Select.Popover>
-            <ListBox>
-              {COLLECTION_TYPES.map((type) => (
-                <ListBox.Item key={type} id={type} textValue={COLLECTION_TYPE_LABELS[type]}>
-                  {COLLECTION_TYPE_LABELS[type]}
-                  <ListBox.ItemIndicator />
-                </ListBox.Item>
-              ))}
-            </ListBox>
-          </Select.Popover>
+          <SelectTrigger className="h-8 w-28 text-xs" aria-label="收藏状态">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none" disabled>
+              未收藏
+            </SelectItem>
+            {COLLECTION_TYPES.map((type) => (
+              <SelectItem key={type} value={String(type)}>
+                {COLLECTION_TYPE_LABELS[type]}
+              </SelectItem>
+            ))}
+          </SelectContent>
         </Select>
       </div>
 
       {total > 0 && (
         <div className="space-y-2">
-          <ProgressBar aria-label="观看进度" color="accent" value={percent} className="w-full">
-            <ProgressBar.Track>
-              <ProgressBar.Fill />
-            </ProgressBar.Track>
-          </ProgressBar>
-          <div className="flex items-center justify-between text-xs text-muted">
+          <Progress value={percent} aria-label="观看进度" />
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>
-              看到第 {Math.min(current, total)} / {total} 集
+              看到第 <RollingNumber value={Math.min(current, total)} className="text-foreground" /> /{' '}
+              {total} 集
             </span>
-            {current >= total && total > 0 && (
-              <Chip size="sm" color="success" variant="soft">
-                已看完
-              </Chip>
-            )}
+            {current >= total && total > 0 && <span className="text-primary">已看完</span>}
           </div>
         </div>
       )}
@@ -138,45 +127,41 @@ export const WatchStatus: React.FC<WatchStatusProps> = ({ subject, watch }) => {
         <div className="flex flex-wrap items-center gap-2">
           <Button
             size="sm"
-            variant="secondary"
-            isDisabled={busy || current <= 0}
-            onPress={() => void runAction(() => watch.setProgress(current - 1))}
+            variant="outline"
+            disabled={busy || current <= 0}
+            onClick={() => void runAction(() => watch.setProgress(current - 1))}
           >
-            <Minus size={13} aria-hidden />
+            <Minus aria-hidden />
             1 集
           </Button>
           <Button
             size="sm"
-            variant="primary"
-            isDisabled={busy || current >= total}
-            onPress={() => void runAction(() => watch.setProgress(current + 1))}
+            disabled={busy || current >= total}
+            onClick={() => void runAction(() => watch.setProgress(current + 1))}
           >
-            <Plus size={13} aria-hidden />
+            <Plus aria-hidden />
             1 集
           </Button>
           <Button
             size="sm"
-            variant="tertiary"
-            isDisabled={busy || current >= total}
-            onPress={() => void runAction(() => watch.setProgress(total))}
+            variant="ghost"
+            disabled={busy || current >= total}
+            onClick={() => void runAction(() => watch.setProgress(total))}
           >
             标记完成
           </Button>
-          {busy && <Spinner size="sm" color="accent" />}
+          {busy && <Spinner className="size-4 text-muted-foreground" />}
         </div>
       )}
 
       {state.error && (
-        <Alert status="danger">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Description>{state.error}</Alert.Description>
-          </Alert.Content>
-          <Button size="sm" variant="danger-soft" onPress={watch.reload}>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-destructive">
+          <span>{state.error}</span>
+          <Button size="sm" variant="ghost" onClick={watch.reload}>
             重试
           </Button>
-        </Alert>
+        </div>
       )}
-    </Card>
+    </section>
   );
 };
